@@ -1,0 +1,46 @@
+import { Link } from 'react-router-dom'
+import { ArrowUpRight, Trophy } from 'lucide-react'
+import type { League } from '../../types'
+import { teamsInLeague } from '../../data'
+
+export function LeagueCard({ league }: { league: League }) {
+  const count = teamsInLeague(league.id).length
+
+  return (
+    <Link
+      to={`/leagues/${league.id}`}
+      className="card card-hover group relative flex min-h-[178px] flex-col overflow-hidden p-5"
+    >
+      <div className="relative flex items-start justify-between">
+        <span
+          className="grid h-11 w-11 place-items-center rounded-xl border font-display text-sm font-extrabold text-white"
+          style={{
+            borderColor: `${league.accent}33`,
+            background: `${league.accent}14`,
+          }}
+        >
+          {league.code}
+        </span>
+        <span className="rounded-full border border-white/[0.07] bg-white/[0.03] px-2 py-1 text-[9px] font-bold uppercase tracking-[0.14em] text-muted">
+          {league.countryCode}
+        </span>
+      </div>
+
+      <div className="relative mt-7">
+        <h3 className="font-display text-lg font-extrabold leading-tight tracking-tight text-white">{league.name}</h3>
+        <p className="mt-1 flex items-center gap-1.5 text-[11px] font-medium text-muted">
+          <Trophy className="h-3 w-3" />
+          {league.season} · {count} clubs
+        </p>
+      </div>
+
+      <div className="relative mt-auto flex items-center justify-between border-t border-white/[0.06] pt-3">
+        <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">{league.country}</span>
+        <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-300 transition group-hover:text-accent">
+          Explore
+          <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+        </span>
+      </div>
+    </Link>
+  )
+}

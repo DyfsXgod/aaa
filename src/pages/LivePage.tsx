@@ -1,0 +1,226 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import {
+  Activity,
+  ArrowUpRight,
+  CalendarDays,
+  Clock3,
+  Goal,
+  Radio,
+  Square,
+  Star,
+  Target,
+} from 'lucide-react'
+import {
+  getLeague,
+  getTeam,
+  leagues,
+  liveMatches,
+  standings,
+  todayMatches,
+} from '../data'
+import { cn } from '../lib/utils'
+import { useFavorites } from '../context/FavoritesContext'
+import { PageHeader } from '../components/ui/PageHeader'
+import { StatTile } from '../components/ui/StatTile'
+import { StatBar } from '../components/ui/StatBar'
+import { FilterChips } from '../components/ui/FilterChips'
+import { FadeIn } from '../components/ui/FadeIn'
+import { SectionHeader } from '../components/ui/SectionHeader'
+import { LeagueBadge } from '../components/ui/LeagueBadge'
+import { TeamCrest } from '../components/ui/TeamCrest'
+import { LiveMatchCard } from '../components/matches/LiveMatchCard'
+import { Scoreboard } from '../components/matches/Scoreboard'
+import { MatchTimeline } from '../components/matches/MatchTimeline'
+import { StandingTable } from '../components/leagues/StandingTable'
+
+export function LivePage() {
+  const [leagueFilter, setLeagueFilter] = useState('all')
+  const { isMatchFavorite, toggleMatch } = useFavorites()
+
+  const filtered = leagueFilter === 'all' ? liveMatches : liveMatches.filter((m) => m.leagueId === leagueFilter)
+  const spotlight = filtered[0] ?? liveMatches[0]
+  const scheduledToday = todayMatches.filter((match) => match.status === 'scheduled')
+  const favorite = isMatchFavorite(spotlight.id)
+
+  const liveGoals = liveMatches.reduce((total, match) => total + match.homeScore + match.awayScore, 0)
+  const liveXG = liveMatches.reduce((total, match) => total + match.stats.xG[0] + match.stats.xG[1], 0)
+  const redCards = liveMatches.reduce((total, match) => total + match.stats.redCards[0] + match.stats.redCards[1], 0)
+
+  const leagueOptions = [
+    { value: 'all', label: 'All competitions', count: liveMatches.length },
+    ...leagues
+      .filter((league) => liveMatches.some((match) => match.leagueId === league.id))
+      .map((league) => ({
+        value: league.id,
+        label: league.code,
+        count: liveMatches.filter((match) => match.leagueId === league.id).length,
+      })),
+  ]
+
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        eyebrow="Live now"
+        title="Live centre"
+        description="Every match in play, updating in real time. Scan the scores, open a match centre and follow the key moments."
+        actions={
+          <>
+            <span className="inline-flex items-center gap-2 rounded-xl border border-accent/20 bg-accent/[0.07] px-3 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-accent">
+              <span className="relative flex h-1.5 w-1.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-70" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-accent" />
+              </span>
+              Demo feed active
+            </span>
+            <Link
+              to="/matches"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[11px] font-semibold text-slate-300 transition hover:border-white/15 hover:text-white"
+            >
+              Full schedule
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          </>
+        }
+      />
+
+      <FadeIn>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <StatTile label="Matches live" value={liveMatches.length} hint="across Europe" icon={Radio} tone="accent" />
+          <StatTile label="Goals in play" value={liveGoals} hint="and counting" icon={Goal} tone="accent" />
+          <StatTile label="Combined xG" value={liveXG.toFixed(1)} hint="expected goals" icon={Target} tone="blue" />
+          <StatTile label="Red cards" value={redCards} hint="this evening" icon={Square} tone="rose" />
+        </div>
+      </FadeIn>
+
+      <FadeIn delay={0.05}>
+        <div className="flex flex-col gap-3 border-b border-white/[0.05] pb-4 sm:flex-row sm:items-center sm:justify-between">
+          <FilterChips options={leagueOptions} value={leagueFilter} onChange={setLeagueFilter} />
+          <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+            <Clock3 className="h-3 w-3" />
+            Updated just now
+          </span>
+        </div>
+      </FadeIn>
+
+      <FadeIn delay={0.08}>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {filtered.map((match) => (
+            <LiveMatchCard key={match.id} match={match} featured={match.id === spotlight.id} />
+          ))}
+        </div>
+      </FadeIn>
+
+      <FadeIn delay={0.12}>
+        <SectionHeader
+          icon={Activity}
+          title="Match centre spotlight"
+          subtitle={`${getTeam(spotlight.homeTeamId).name} vs ${getTeam(spotlight.awayTeamId).name}`}
+          action={{ label: 'Open full match', to: `/matches/${spotlight.id}` }}
+        />
+        <Scoreboard
+          match={spotlight}
+          actions={
+            <button
+              type="button"
+              onClick={() => toggleMatch(spotlight.id)}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] transition',
+                favorite
+                  ? 'border-amber/25 bg-amber/10 text-amber'
+                  : 'border-white/10 bg-white/[0.04] text-muted hover:text-amber',
+              )}
+            >
+              <Star className={cn('h-3 w-3', favorite && 'fill-current')} />
+              {favorite ? 'Saved' : 'Save match'}
+            </button>
+          }
+        />
+
+        <div className="mt-4 grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
+          <div className="card p-4 sm:p-5">
+            <h3 className="mb-4 font-display text-sm font-bold text-white">Key events</h3>
+            <MatchTimeline match={spotlight} limit={6} />
+          </div>
+          <div className="card p-4 sm:p-5">
+            <h3 className="mb-4 font-display text-sm font-bold text-white">Match stats</h3>
+            <div className="space-y-4">
+              <StatBar label="Possession" home={spotlight.stats.possession[0]} away={spotlight.stats.possession[1]} suffix="%" />
+              <StatBar label="Shots" home={spotlight.stats.shots[0]} away={spotlight.stats.shots[1]} />
+              <StatBar label="On target" home={spotlight.stats.shotsOnTarget[0]} away={spotlight.stats.shotsOnTarget[1]} />
+              <StatBar label="Expected goals" home={spotlight.stats.xG[0]} away={spotlight.stats.xG[1]} decimals={1} />
+              <StatBar label="Corners" home={spotlight.stats.corners[0]} away={spotlight.stats.corners[1]} />
+            </div>
+            <Link
+              to={`/matches/${spotlight.id}`}
+              className="mt-5 flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] py-2.5 text-[11px] font-semibold text-slate-300 transition hover:border-accent/25 hover:text-accent"
+            >
+              Full stats
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </div>
+      </FadeIn>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <FadeIn delay={0.14}>
+          <div className="card h-full p-4">
+            <SectionHeader
+              icon={CalendarDays}
+              title="On deck today"
+              action={{ label: 'Schedule', to: '/matches' }}
+              className="mb-2"
+            />
+            <div className="space-y-1">
+              {scheduledToday.map((match) => {
+                const league = getLeague(match.leagueId)
+                const home = getTeam(match.homeTeamId)
+                const away = getTeam(match.awayTeamId)
+                return (
+                  <Link
+                    key={match.id}
+                    to={`/matches/${match.id}`}
+                    className="group flex items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-white/[0.035]"
+                  >
+                    <span className="tabular w-10 shrink-0 text-[11px] font-bold text-slate-200">{match.time}</span>
+                    <span className="flex min-w-0 flex-1 items-center gap-2">
+                      <TeamCrest team={home} size="xs" />
+                      <span className="truncate text-[12px] font-medium text-slate-300">{home.shortName}</span>
+                      <span className="text-[9px] text-muted">vs</span>
+                      <span className="truncate text-[12px] font-medium text-slate-300">{away.shortName}</span>
+                      <TeamCrest team={away} size="xs" />
+                    </span>
+                    <span className="hidden shrink-0 text-[9px] font-bold uppercase tracking-[0.1em] text-muted sm:block">
+                      {league.code}
+                    </span>
+                  </Link>
+                )
+              })}
+            </div>
+          </div>
+        </FadeIn>
+
+        <FadeIn delay={0.16}>
+          <div className="card h-full p-4">
+            <SectionHeader
+              icon={Radio}
+              title="Live table"
+              subtitle="Premier League"
+              action={{ label: 'Full table', to: '/leagues/premier-league' }}
+              className="mb-2"
+            />
+            <StandingTable rows={standings['premier-league'].slice(0, 5)} compact />
+            <Link
+              to="/leagues/premier-league"
+              className="mt-3 flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] py-2.5 text-[11px] font-semibold text-slate-300 transition hover:border-accent/25 hover:text-accent"
+            >
+              <LeagueBadge league={getLeague('premier-league')} />
+              Open competition
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </FadeIn>
+      </div>
+    </div>
+  )
+}

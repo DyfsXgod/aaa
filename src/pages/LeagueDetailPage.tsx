@@ -1,0 +1,420 @@
+import { useMemo, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  BarChart3,
+  CalendarDays,
+  ChevronRight,
+  Goal,
+  ListFilter,
+  MapPin,
+  Shield,
+  Target,
+  Trophy,
+  Users,
+} from 'lucide-react'
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import {
+  getLeague,
+  getTeam,
+  leagueGoals,
+  matchesForLeague,
+  playersInLeague,
+  standings,
+  teamsInLeague,
+} from '../data'
+import { axisTickStyle, chartTooltipStyle, gridStroke } from '../lib/chart'
+import { cn } from '../lib/utils'
+import { FadeIn } from '../components/ui/FadeIn'
+import { SectionHeader } from '../components/ui/SectionHeader'
+import { StandingTable } from '../components/leagues/StandingTable'
+import { ScorerRow } from '../components/players/ScorerRow'
+import { MatchRow } from '../components/matches/MatchRow'
+import { TeamCrest } from '../components/ui/TeamCrest'
+import { FormPills } from '../components/ui/FormPills'
+import { EmptyState } from '../components/ui/EmptyState'
+
+type Tab = 'overview' | 'standings' | 'fixtures' | 'stats'
+
+const tabs: { id: Tab; label: string; icon: typeof Goal }[] = [
+  { id: 'overview', label: 'Overview', icon: Trophy },
+  { id: 'standings', label: 'Standings', icon: ListFilter },
+  { id: 'fixtures', label: 'Fixtures', icon: CalendarDays },
+  { id: 'stats', label: 'Stats', icon: BarChart3 },
+]
+
+export function LeagueDetailPage() {
+  const { leagueId = 'premier-league' } = useParams()
+  const navigate = useNavigate()
+  const league = getLeague(leagueId)
+  const [tab, setTab] = useState<Tab>('overview')
+
+  const rows = standings[league.id] ?? []
+  const leagueMatches = matchesForLeague(league.id)
+  const teams = teamsInLeague(league.id)
+  const scorers = [...playersInLeague(league.id)].sort((a, b) => b.stats.goals - a.stats.goals)
+  const playedMatches = leagueMatches.filter((match) => match.status !== 'scheduled')
+  const goals = leagueGoals(league.id)
+  const fixtures = leagueMatches.filter((match) => match.status !== 'finished')
+  const results = leagueMatches.filter((match) => match.status === 'finished')
+
+  const chartData = useMemo(
+    () =>
+      [...rows]
+        .sort((a, b) => b.goalsFor - a.goalsFor)
+        .map((row) => ({
+          name: getTeam(row.teamId).code,
+          goals: row.goalsFor,
+          conceded: row.goalsAgainst,
+          teamId: row.teamId,
+        })),
+    [rows],
+  )
+
+  const fixtureGroups = Array.from(
+    fixtures.reduce((map, match) => {
+      const list = map.get(match.dateLabel) ?? []
+      list.push(match)
+      map.set(match.dateLabel, list)
+      return map
+    }, new Map<string, typeof fixtures>()),
+  )
+
+  return (
+    <div className="space-y-8">
+      <button
+        type="button"
+        onClick={() => navigate(-1)}
+        className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-muted transition hover:text-white"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" />
+        Back
+      </button>
+
+      <section className="card relative overflow-hidden p-5 sm:p-7">
+        <span
+          className="pointer-events-none absolute inset-x-0 top-0 h-px"
+          style={{ background: `${league.accent}55` }}
+        />
+
+        <div className="relative flex flex-col gap-7 lg:flex-row lg:items-start lg:justify-between">
+          <div className="max-w-2xl">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.07] bg-white/[0.03] px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.16em] text-muted">
+                <MapPin className="h-3 w-3" />
+                {league.country}
+              </span>
+              <span className="rounded-full border border-white/[0.07] bg-white/[0.03] px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.16em] text-muted">
+                {league.season}
+              </span>
+            </div>
+            <h1 className="mt-4 font-display text-3xl font-extrabold tracking-[-0.03em] text-white sm:text-4xl">
+              {league.name}
+            </h1>
+            <p className="mt-2 max-w-xl text-[13px] leading-relaxed text-muted">{league.description}</p>
+          </div>
+
+          <div className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2">
+            {[
+              { label: 'Clubs', value: teams.length, icon: Users },
+              { label: 'Matches', value: playedMatches.length, icon: CalendarDays },
+              { label: 'Goals', value: goals, icon: Goal },
+              { label: 'Avg / match', value: playedMatches.length ? (goals / playedMatches.length).toFixed(1) : '0.0', icon: Target },
+            ].map((stat) => {
+              const Icon = stat.icon
+              return (
+                <div
+                  key={stat.label}
+                  className="min-w-[110px] rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5"
+                >
+                  <div className="flex items-center gap-1.5 text-[8px] font-bold uppercase tracking-[0.16em] text-muted">
+                    <Icon className="h-3 w-3" />
+                    {stat.label}
+                  </div>
+                  <div className="tabular mt-1 font-display text-xl font-extrabold text-white">{stat.value}</div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </section>
+
+      <div className="flex flex-col gap-3 border-b border-white/[0.05] pb-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="no-scrollbar flex gap-1 overflow-x-auto">
+          {tabs.map((item) => {
+            const Icon = item.icon
+            const active = tab === item.id
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={cn(
+                  'inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-[11px] font-semibold transition',
+                  active
+                    ? 'bg-accent/10 text-accent ring-1 ring-inset ring-accent/20'
+                    : 'text-muted hover:bg-white/[0.035] hover:text-slate-200',
+                )}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {item.label}
+              </button>
+            )
+          })}
+        </div>
+        <Link
+          to="/analytics"
+          className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-muted transition hover:text-accent"
+        >
+          League analytics
+          <ArrowUpRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+
+      {tab === 'overview' && (
+        <FadeIn key="overview">
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,0.65fr)]">
+            <div className="card overflow-hidden p-4">
+              <SectionHeader
+                icon={Trophy}
+                title="League table"
+                subtitle="Current standings"
+                action={{ label: 'Full table', to: `/leagues/${league.id}` }}
+                className="mb-2"
+              />
+              <button type="button" onClick={() => setTab('standings')} className="block w-full text-left">
+                <StandingTable rows={rows.slice(0, 6)} />
+              </button>
+            </div>
+
+            <div className="card p-4">
+              <SectionHeader
+                icon={Goal}
+                title="Top scorers"
+                subtitle={league.shortName}
+                action={{ label: 'Players', to: '/players' }}
+                className="mb-2"
+              />
+              <div className="space-y-0.5">
+                {scorers.slice(0, 6).map((player, index) => (
+                  <ScorerRow key={player.id} player={player} rank={index + 1} metric="goals" />
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 grid gap-5 lg:grid-cols-2">
+            <div className="card overflow-hidden">
+              <div className="flex items-center justify-between border-b border-white/[0.05] px-4 py-3.5">
+                <h3 className="flex items-center gap-2 font-display text-sm font-bold text-white">
+                  <CalendarDays className="h-4 w-4 text-accent" />
+                  Upcoming fixtures
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setTab('fixtures')}
+                  className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.12em] text-muted transition hover:text-accent"
+                >
+                  All
+                  <ChevronRight className="h-3 w-3" />
+                </button>
+              </div>
+              <div className="space-y-0.5 p-2">
+                {fixtures.slice(0, 4).map((match) => (
+                  <MatchRow key={match.id} match={match} />
+                ))}
+                {fixtures.length === 0 && (
+                  <p className="px-3 py-6 text-center text-xs text-muted">No upcoming fixtures scheduled.</p>
+                )}
+              </div>
+            </div>
+
+            <div className="card overflow-hidden">
+              <div className="flex items-center justify-between border-b border-white/[0.05] px-4 py-3.5">
+                <h3 className="flex items-center gap-2 font-display text-sm font-bold text-white">
+                  <ListFilter className="h-4 w-4 text-accent" />
+                  Latest results
+                </h3>
+                <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted">Full-time</span>
+              </div>
+              <div className="space-y-0.5 p-2">
+                {results.slice(0, 4).map((match) => (
+                  <MatchRow key={match.id} match={match} />
+                ))}
+                {results.length === 0 && (
+                  <p className="px-3 py-6 text-center text-xs text-muted">No results recorded yet.</p>
+                )}
+              </div>
+            </div>
+          </div>
+        </FadeIn>
+      )}
+
+      {tab === 'standings' && (
+        <FadeIn key="standings">
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,0.6fr)]">
+            <div className="card overflow-hidden">
+              <div className="border-b border-white/[0.05] px-4 py-4">
+                <h2 className="font-display text-base font-bold text-white">{league.name} table</h2>
+                <p className="mt-0.5 text-[11px] text-muted">
+                  {league.season} · {rows.length} clubs · top four highlighted
+                </p>
+              </div>
+              <div className="p-3">
+                <StandingTable rows={rows} highlightTop={4} />
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <div className="card p-4">
+                <SectionHeader icon={Shield} title="Form guide" className="mb-2" />
+                <div className="space-y-1.5">
+                  {rows.map((row) => {
+                    const team = getTeam(row.teamId)
+                    return (
+                      <Link
+                        key={row.teamId}
+                        to={`/teams/${team.id}`}
+                        className="group flex items-center gap-2.5 rounded-lg px-1.5 py-1.5 transition hover:bg-white/[0.035]"
+                      >
+                        <TeamCrest team={team} size="xs" />
+                        <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-slate-300 group-hover:text-white">
+                          {team.shortName}
+                        </span>
+                        <FormPills form={row.form} size="xs" />
+                      </Link>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="card p-4">
+                <SectionHeader icon={Trophy} title="Competition info" className="mb-2" />
+                <dl className="space-y-2 text-[11px]">
+                  {[
+                    { label: 'Country', value: league.country },
+                    { label: 'Season', value: league.season },
+                    { label: 'Clubs', value: `${teams.length} tracked` },
+                    { label: 'Total goals', value: goals },
+                    { label: 'Matches played', value: playedMatches.length },
+                  ].map((item) => (
+                    <div key={item.label} className="flex items-center justify-between gap-3">
+                      <dt className="text-muted">{item.label}</dt>
+                      <dd className="font-semibold text-slate-200">{item.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            </div>
+          </div>
+        </FadeIn>
+      )}
+
+      {tab === 'fixtures' && (
+        <FadeIn key="fixtures">
+          {fixtureGroups.length === 0 ? (
+            <EmptyState
+              icon={CalendarDays}
+              title="No fixtures scheduled"
+              description="There are no upcoming matches for this competition in the demo dataset."
+            />
+          ) : (
+            <div className="grid gap-5 xl:grid-cols-2">
+              {fixtureGroups.map(([dateLabel, dayMatches]) => (
+                <div key={dateLabel} className="card overflow-hidden">
+                  <div className="flex items-center justify-between border-b border-white/[0.05] px-4 py-3.5">
+                    <h3 className="font-display text-sm font-bold text-white">{dateLabel}</h3>
+                    <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted">
+                      {dayMatches.length} fixtures
+                    </span>
+                  </div>
+                  <div className="space-y-0.5 p-2">
+                    {dayMatches.map((match) => (
+                      <MatchRow key={match.id} match={match} />
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="mt-4 card overflow-hidden">
+            <div className="flex items-center justify-between border-b border-white/[0.05] px-4 py-3.5">
+              <h3 className="font-display text-sm font-bold text-white">Recent results</h3>
+              <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted">Full-time</span>
+            </div>
+            <div className="grid gap-x-4 p-2 md:grid-cols-2">
+              {results.map((match) => (
+                <MatchRow key={match.id} match={match} />
+              ))}
+            </div>
+          </div>
+        </FadeIn>
+      )}
+
+      {tab === 'stats' && (
+        <FadeIn key="stats">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {[
+              { label: 'Goals scored', value: goals, hint: 'all played matches' },
+              { label: 'Goals / match', value: playedMatches.length ? (goals / playedMatches.length).toFixed(2) : '0.00', hint: 'league average' },
+              { label: 'Clubs tracked', value: teams.length, hint: 'in this demo' },
+              { label: 'Top attack', value: chartData[0]?.name ?? '—', hint: `${chartData[0]?.goals ?? 0} goals` },
+            ].map((stat) => (
+              <div key={stat.label} className="card p-4">
+                <div className="label">{stat.label}</div>
+                <div className="tabular mt-1 font-display text-2xl font-extrabold text-white">{stat.value}</div>
+                <div className="mt-0.5 text-[10px] text-muted">{stat.hint}</div>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-4 grid gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)]">
+            <div className="card p-4">
+              <SectionHeader icon={BarChart3} title="Goals by club" subtitle="Scored vs conceded" className="mb-4" />
+              <div className="h-[300px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={chartData} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
+                    <XAxis dataKey="name" tick={axisTickStyle} axisLine={false} tickLine={false} />
+                    <YAxis tick={axisTickStyle} axisLine={false} tickLine={false} />
+                    <Tooltip
+                      contentStyle={chartTooltipStyle}
+                      labelStyle={{ color: '#7c8d83' }}
+                      cursor={{ fill: 'rgba(255,255,255,.03)' }}
+                    />
+                    <Bar dataKey="goals" name="Goals" radius={[4, 4, 0, 0]}>
+                      {chartData.map((entry) => (
+                        <Cell key={entry.teamId} fill={entry.teamId === chartData[0]?.teamId ? '#3ddc84' : '#2f7d55'} />
+                      ))}
+                    </Bar>
+                    <Bar dataKey="conceded" name="Conceded" fill="rgba(255,255,255,.12)" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            <div className="card p-4">
+              <SectionHeader icon={Goal} title="Leading scorers" subtitle="Goals in this league" className="mb-2" />
+              <div className="space-y-0.5">
+                {scorers.slice(0, 7).map((player, index) => (
+                  <ScorerRow key={player.id} player={player} rank={index + 1} metric="goals" />
+                ))}
+              </div>
+            </div>
+          </div>
+        </FadeIn>
+      )}
+    </div>
+  )
+}

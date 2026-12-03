@@ -1,0 +1,49 @@
+import { Link } from 'react-router-dom'
+import type { Player } from '../../types'
+import { getTeam } from '../../data'
+import { PlayerAvatar } from '../ui/PlayerAvatar'
+import { TeamCrest } from '../ui/TeamCrest'
+
+export function ScorerRow({
+  player,
+  rank,
+  metric = 'goals',
+  showTeam = true,
+}: {
+  player: Player
+  rank?: number
+  metric?: 'goals' | 'assists' | 'rating'
+  showTeam?: boolean
+}) {
+  const team = getTeam(player.teamId)
+  const metricValue =
+    metric === 'goals'
+      ? player.stats.goals
+      : metric === 'assists'
+        ? player.stats.assists
+        : player.stats.rating.toFixed(1)
+
+  return (
+    <Link
+      to={`/players/${player.id}`}
+      className="group flex items-center gap-2.5 rounded-xl px-2 py-2 transition-colors hover:bg-white/[0.035]"
+    >
+      {typeof rank === 'number' && (
+        <span className="tabular w-4 shrink-0 text-center text-[10px] font-bold text-muted">{rank}</span>
+      )}
+      <PlayerAvatar player={player} size="sm" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[12px] font-semibold text-slate-200 transition group-hover:text-white">
+          {player.shortName}
+        </span>
+        {showTeam && (
+          <span className="flex items-center gap-1 text-[9px] text-muted">
+            <TeamCrest team={team} size="xs" className="!h-3.5 !w-3.5 !rounded-[4px] !text-[5px]" />
+            <span className="truncate">{team.shortName}</span>
+          </span>
+        )}
+      </span>
+      <span className="tabular shrink-0 font-display text-sm font-extrabold text-white">{metricValue}</span>
+    </Link>
+  )
+}

@@ -1,0 +1,167 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ArrowUpRight, ChevronRight, Goal, Layers, Star, Trophy } from 'lucide-react'
+import { leagues, matches, playersInLeague, standings, teams } from '../data'
+import { cn } from '../lib/utils'
+import { PageHeader } from '../components/ui/PageHeader'
+import { FadeIn } from '../components/ui/FadeIn'
+import { SectionHeader } from '../components/ui/SectionHeader'
+import { FilterChips } from '../components/ui/FilterChips'
+import { LeagueCard } from '../components/leagues/LeagueCard'
+import { StandingTable } from '../components/leagues/StandingTable'
+import { ScorerRow } from '../components/players/ScorerRow'
+
+export function LeaguesPage() {
+  const [selected, setSelected] = useState(leagues[0].id)
+  const league = leagues.find((item) => item.id === selected) ?? leagues[0]
+  const rows = standings[league.id] ?? []
+  const scorers = [...playersInLeague(league.id)].sort((a, b) => b.stats.goals - a.stats.goals).slice(0, 6)
+
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        eyebrow="Competitions"
+        title="Leagues"
+        description="Europe’s leading divisions and the Champions League, with live tables, fixtures, form and the players setting the pace."
+        actions={
+          <span className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[11px] font-semibold text-slate-300">
+            <Trophy className="h-3.5 w-3.5 text-accent" />
+            Season 2026/27
+          </span>
+        }
+      >
+        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+          {[
+            { label: 'Competitions', value: leagues.length },
+            { label: 'Clubs', value: teams.length },
+            { label: 'Fixtures', value: matches.length },
+            { label: 'Players', value: [...new Set(playersInLeague(league.id).map((p) => p.id))].length },
+          ].map((item) => (
+            <span key={item.label}>
+              <span className="tabular mr-1.5 font-display text-sm font-extrabold text-white">{item.value}</span>
+              {item.label}
+            </span>
+          ))}
+        </div>
+      </PageHeader>
+
+      <FadeIn>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {leagues.map((item) => (
+            <LeagueCard key={item.id} league={item} />
+          ))}
+        </div>
+      </FadeIn>
+
+      <FadeIn delay={0.08}>
+        <SectionHeader
+          icon={Layers}
+          title="Standings snapshot"
+          subtitle="Switch competitions to preview the table and leading scorers"
+          action={{ label: 'All teams', to: '/teams' }}
+        />
+        <div className="mb-4">
+          <FilterChips
+            options={leagues.map((item) => ({ value: item.id, label: item.code }))}
+            value={selected}
+            onChange={setSelected}
+          />
+        </div>
+
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,0.65fr)]">
+          <div className="card overflow-hidden">
+            <div className="relative overflow-hidden border-b border-white/[0.06] px-4 py-4">
+              <div className="relative flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span
+                    className="grid h-10 w-10 place-items-center rounded-xl border font-display text-[11px] font-extrabold text-white"
+                    style={{ borderColor: `${league.accent}33`, background: `${league.accent}14` }}
+                  >
+                    {league.code}
+                  </span>
+                  <div>
+                    <h3 className="font-display text-base font-bold text-white">{league.name}</h3>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+                      {league.country} · {league.season}
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  to={`/leagues/${league.id}`}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-200 transition hover:bg-white/[0.07]"
+                >
+                  Open league
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </div>
+            <div className="p-3">
+              <StandingTable rows={rows} highlightTop={4} />
+              <div className="mt-3 flex items-center justify-between border-t border-white/[0.05] px-2 pt-3 text-[10px] text-muted">
+                <span>Top four qualify for the Champions League.</span>
+                <Link
+                  to={`/leagues/${league.id}`}
+                  className="flex items-center gap-1 font-semibold text-slate-300 transition hover:text-accent"
+                >
+                  Full standings
+                  <ChevronRight className="h-3 w-3" />
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          <div className="card p-4">
+            <SectionHeader
+              icon={Goal}
+              title="Top scorers"
+              subtitle={league.shortName}
+              action={{ label: 'All players', to: '/players' }}
+              className="mb-2"
+            />
+            <div className="space-y-0.5">
+              {scorers.map((player, index) => (
+                <ScorerRow key={player.id} player={player} rank={index + 1} metric="goals" />
+              ))}
+            </div>
+            <div className="mt-4 rounded-xl border border-white/[0.06] bg-white/[0.025] p-3">
+              <p className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.14em] text-muted">
+                <Star className="h-3 w-3 text-amber" />
+                Competition note
+              </p>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-slate-400">{league.description}</p>
+            </div>
+          </div>
+        </div>
+      </FadeIn>
+
+      <FadeIn delay={0.12}>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {leagues.slice(0, 3).map((item) => (
+            <Link
+              key={item.id}
+              to={`/leagues/${item.id}`}
+              className={cn(
+                'card card-hover group flex items-center gap-3 p-4',
+                item.id === selected && 'border-accent/20',
+              )}
+            >
+              <span
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/10 font-display text-[11px] font-extrabold text-white"
+                style={{ background: `linear-gradient(145deg, ${item.color}, ${item.secondary})` }}
+              >
+                {item.code}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-display text-sm font-bold text-white">{item.name}</span>
+                <span className="block text-[10px] text-muted">
+                  {item.country} · {standings[item.id]?.length ?? 0} clubs tracked
+                </span>
+              </span>
+              <ChevronRight className="h-4 w-4 text-muted transition group-hover:translate-x-0.5 group-hover:text-accent" />
+            </Link>
+          ))}
+        </div>
+      </FadeIn>
+    </div>
+  )
+}

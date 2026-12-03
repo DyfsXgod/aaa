@@ -1,0 +1,42 @@
+import { cn } from '../../lib/utils'
+
+export function RatingRing({
+  rating,
+  size = 64,
+  className,
+}: {
+  rating: number
+  size?: number
+  className?: string
+}) {
+  const stroke = Math.max(3, size * 0.075)
+  const radius = (size - stroke) / 2
+  const circumference = 2 * Math.PI * radius
+  const progress = Math.min(1, Math.max(0, rating / 10))
+  const color = rating >= 8 ? '#3ddc84' : rating >= 7 ? '#fbbf24' : '#fb7185'
+
+  return (
+    <span className={cn('relative inline-grid place-items-center', className)} style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
+        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="rgba(255,255,255,.07)" strokeWidth={stroke} />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke={color}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - progress)}
+          style={{ filter: `drop-shadow(0 0 6px ${color}66)` }}
+        />
+      </svg>
+      <span className="absolute inset-0 grid place-items-center">
+        <span className="font-display font-extrabold tracking-tight text-white" style={{ fontSize: size * 0.29 }}>
+          {rating.toFixed(1)}
+        </span>
+      </span>
+    </span>
+  )
+}
