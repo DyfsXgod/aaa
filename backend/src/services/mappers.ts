@@ -1,4 +1,5 @@
-﻿import { AppError } from "../middleware/error";
+﻿
+import { AppError } from "../middleware/error";
 import { toIsoString, toNullableNumber, toNumber, toStringArray } from "../utils/http";
 
 export type FormResult = "W" | "D" | "L";
@@ -29,6 +30,7 @@ export interface TeamDto {
   stadium: string;
   founded: number;
   coach: string;
+  logoUrl: string | null;
   colors: { primary: string; secondary: string; accent: string };
   form: FormResult[];
 }
@@ -110,6 +112,7 @@ export interface TeamRow {
   stadium: string;
   founded: number | string;
   coach: string;
+  logo_url: string | null;
   primary_color: string;
   secondary_color: string;
   accent_color: string;
@@ -252,6 +255,7 @@ export function mapTeamRow(row: TeamRow): TeamDto {
     stadium: row.stadium,
     founded: toNumber(row.founded, "teams.founded"),
     coach: row.coach,
+    logoUrl: row.logo_url,
     colors: {
       primary: row.primary_color,
       secondary: row.secondary_color,
