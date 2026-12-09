@@ -33,6 +33,7 @@ export interface Team {
     accent: string
   }
   form: FormResult[]
+  logoUrl?: string | null
 }
 
 export interface PlayerStats {

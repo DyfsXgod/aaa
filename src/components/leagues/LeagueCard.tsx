@@ -3,8 +3,8 @@ import { ArrowUpRight, Trophy } from 'lucide-react'
 import type { League } from '../../types'
 import { teamsInLeague } from '../../data'
 
-export function LeagueCard({ league }: { league: League }) {
-  const count = teamsInLeague(league.id).length
+export function LeagueCard({ league, teamCount }: { league: League; teamCount?: number }) {
+  const count = teamCount ?? teamsInLeague(league.id).length
 
   return (
     <Link

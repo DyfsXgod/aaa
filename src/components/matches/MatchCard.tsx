@@ -1,14 +1,24 @@
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, Clock3, MapPin } from 'lucide-react'
-import type { Match } from '../../types'
+import type { League, Match, Team } from '../../types'
 import { getLeague, getTeam } from '../../data'
 import { TeamCrest } from '../ui/TeamCrest'
 import { LeagueBadge } from '../ui/LeagueBadge'
 
-export function MatchCard({ match }: { match: Match }) {
-  const home = getTeam(match.homeTeamId)
-  const away = getTeam(match.awayTeamId)
-  const league = getLeague(match.leagueId)
+export function MatchCard({
+  match,
+  homeTeam,
+  awayTeam,
+  league: leagueProp,
+}: {
+  match: Match
+  homeTeam?: Team
+  awayTeam?: Team
+  league?: League
+}) {
+  const home = homeTeam ?? getTeam(match.homeTeamId)
+  const away = awayTeam ?? getTeam(match.awayTeamId)
+  const league = leagueProp ?? getLeague(match.leagueId)
 
   return (
     <Link

@@ -18,18 +18,6 @@ import {
   Tooltip,
   XAxis,
 } from 'recharts'
-import {
-  finishedMatches,
-  getLeague,
-  getTeam,
-  leagues,
-  liveMatches,
-  players,
-  todayMatches,
-  topScorers,
-  totalGoals,
-  upcomingMatches,
-} from '../data'
 import { goalsByMatchday } from '../data/analytics'
 import { chartTooltipStyle } from '../lib/chart'
 import { FadeIn } from '../components/ui/FadeIn'
@@ -42,9 +30,14 @@ import { LiveMatchCard } from '../components/matches/LiveMatchCard'
 import { MatchRow } from '../components/matches/MatchRow'
 import { MatchCard } from '../components/matches/MatchCard'
 import { ScorerRow } from '../components/players/ScorerRow'
+import { useFootballData } from '../context/FootballDataContext'
 
 function Hero() {
-  const featured = liveMatches[0]
+  const { liveMatches, todayMatches, leagues, players, getTeam, getLeague } = useFootballData()
+  const featured = liveMatches[0] ?? todayMatches[0]
+  if (!featured) {
+    return null
+  }
   const home = getTeam(featured.homeTeamId)
   const away = getTeam(featured.awayTeamId)
   const league = getLeague(featured.leagueId)
@@ -138,7 +131,7 @@ function Hero() {
                   <span>{featured.awayScore}</span>
                 </div>
                 <span className="mt-1.5 text-[9px] font-bold uppercase tracking-[0.14em] text-accent">
-                  {featured.minute}'
+                  {featured.minute ?? 0}'
                 </span>
               </div>
               <Link to={`/teams/${away.id}`} className="group flex flex-col items-center gap-2 text-center">
@@ -177,6 +170,7 @@ function Hero() {
 }
 
 function PopularLeaguesPanel() {
+  const { leagues } = useFootballData()
   return (
     <div className="card p-4">
       <SectionHeader
@@ -215,6 +209,7 @@ function PopularLeaguesPanel() {
 }
 
 function GoldenBootPanel() {
+  const { topScorers, getTeam } = useFootballData()
   return (
     <div className="card p-4">
       <SectionHeader
@@ -225,7 +220,13 @@ function GoldenBootPanel() {
       />
       <div className="space-y-0.5">
         {topScorers.slice(0, 5).map((player, index) => (
-          <ScorerRow key={player.id} player={player} rank={index + 1} metric="goals" />
+          <ScorerRow
+            key={player.id}
+            player={player}
+            rank={index + 1}
+            metric="goals"
+            team={getTeam(player.teamId)}
+          />
         ))}
       </div>
     </div>
@@ -233,6 +234,7 @@ function GoldenBootPanel() {
 }
 
 function WeekendPulsePanel() {
+  const { totalGoals } = useFootballData()
   const data = goalsByMatchday.slice(-8)
   return (
     <div className="card overflow-hidden p-4">
@@ -288,6 +290,7 @@ function WeekendPulsePanel() {
 }
 
 export function HomePage() {
+  const { liveMatches, todayMatches, upcomingMatches, finishedMatches, getTeam, getLeague, leagues, teams } = useFootballData()
   const groupedToday = Array.from(
     todayMatches.reduce((map, match) => {
       const list = map.get(match.leagueId) ?? []
@@ -312,7 +315,13 @@ export function HomePage() {
         />
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
           {liveMatches.map((match) => (
-            <LiveMatchCard key={match.id} match={match} />
+            <LiveMatchCard
+              key={match.id}
+              match={match}
+              homeTeam={getTeam(match.homeTeamId)}
+              awayTeam={getTeam(match.awayTeamId)}
+              league={getLeague(match.leagueId)}
+            />
           ))}
         </div>
       </FadeIn>
@@ -353,7 +362,13 @@ export function HomePage() {
                       </div>
                       <div className="space-y-0.5">
                         {leagueMatches.map((match) => (
-                          <MatchRow key={match.id} match={match} />
+                          <MatchRow
+                            key={match.id}
+                            match={match}
+                            homeTeam={getTeam(match.homeTeamId)}
+                            awayTeam={getTeam(match.awayTeamId)}
+                            league={league}
+                          />
                         ))}
                       </div>
                     </div>
@@ -372,7 +387,13 @@ export function HomePage() {
             />
             <div className="grid gap-3 md:grid-cols-3">
               {upcomingMatches.slice(0, 3).map((match) => (
-                <MatchCard key={match.id} match={match} />
+                <MatchCard
+                  key={match.id}
+                  match={match}
+                  homeTeam={getTeam(match.homeTeamId)}
+                  awayTeam={getTeam(match.awayTeamId)}
+                  league={getLeague(match.leagueId)}
+                />
               ))}
             </div>
           </FadeIn>
@@ -399,7 +420,14 @@ export function HomePage() {
               </div>
               <div className="grid gap-x-4 px-2 py-2 md:grid-cols-2">
                 {finishedMatches.map((match) => (
-                  <MatchRow key={match.id} match={match} showLeague />
+                  <MatchRow
+                    key={match.id}
+                    match={match}
+                    showLeague
+                    homeTeam={getTeam(match.homeTeamId)}
+                    awayTeam={getTeam(match.awayTeamId)}
+                    league={getLeague(match.leagueId)}
+                  />
                 ))}
               </div>
             </div>
@@ -449,7 +477,11 @@ export function HomePage() {
         />
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {leagues.map((league) => (
-            <LeagueCard key={league.id} league={league} />
+            <LeagueCard
+              key={league.id}
+              league={league}
+              teamCount={teams.filter((team) => team.leagueId === league.id).length}
+            />
           ))}
         </div>
       </FadeIn>

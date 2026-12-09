@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import type { Player } from '../../types'
+import type { Player, Team } from '../../types'
 import { getTeam } from '../../data'
 import { PlayerAvatar } from '../ui/PlayerAvatar'
 import { TeamCrest } from '../ui/TeamCrest'
@@ -9,13 +9,15 @@ export function ScorerRow({
   rank,
   metric = 'goals',
   showTeam = true,
+  team: teamProp,
 }: {
   player: Player
   rank?: number
   metric?: 'goals' | 'assists' | 'rating'
   showTeam?: boolean
+  team?: Team
 }) {
-  const team = getTeam(player.teamId)
+  const team = teamProp ?? getTeam(player.teamId)
   const metricValue =
     metric === 'goals'
       ? player.stats.goals
@@ -31,7 +33,7 @@ export function ScorerRow({
       {typeof rank === 'number' && (
         <span className="tabular w-4 shrink-0 text-center text-[10px] font-bold text-muted">{rank}</span>
       )}
-      <PlayerAvatar player={player} size="sm" />
+      <PlayerAvatar player={player} size="sm" team={team} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[12px] font-semibold text-slate-200 transition group-hover:text-white">
           {player.shortName}

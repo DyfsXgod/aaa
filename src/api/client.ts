@@ -50,6 +50,9 @@ export async function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
       },
     });
   } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw error;
+    }
     const message = error instanceof Error ? error.message : "Network request failed";
     throw new ApiClientError(message);
   }

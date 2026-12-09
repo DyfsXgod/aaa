@@ -1,16 +1,28 @@
 import { Link } from 'react-router-dom'
 import { MapPin, Star } from 'lucide-react'
-import type { Match } from '../../types'
+import type { League, Match, Team } from '../../types'
 import { getLeague, getTeam } from '../../data'
 import { cn } from '../../lib/utils'
 import { useFavorites } from '../../context/FavoritesContext'
 import { TeamCrest } from '../ui/TeamCrest'
 import { LivePill } from '../ui/LivePill'
 
-export function MatchRow({ match, showLeague = false }: { match: Match; showLeague?: boolean }) {
-  const home = getTeam(match.homeTeamId)
-  const away = getTeam(match.awayTeamId)
-  const league = getLeague(match.leagueId)
+export function MatchRow({
+  match,
+  showLeague = false,
+  homeTeam,
+  awayTeam,
+  league: leagueProp,
+}: {
+  match: Match
+  showLeague?: boolean
+  homeTeam?: Team
+  awayTeam?: Team
+  league?: League
+}) {
+  const home = homeTeam ?? getTeam(match.homeTeamId)
+  const away = awayTeam ?? getTeam(match.awayTeamId)
+  const league = leagueProp ?? getLeague(match.leagueId)
   const { isMatchFavorite, toggleMatch } = useFavorites()
   const favorite = isMatchFavorite(match.id)
   const live = match.status === 'live' || match.status === 'halftime'

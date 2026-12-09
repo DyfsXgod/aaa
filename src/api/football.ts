@@ -24,20 +24,21 @@ function buildQuery(params: Record<string, string | undefined>): string {
   return query ? `?${query}` : "";
 }
 
-export function getLeagues(): Promise<League[]> {
-  return apiGet<League[]>("/api/leagues");
+export function getLeagues(init?: RequestInit): Promise<League[]> {
+  return apiGet<League[]>("/api/leagues", init);
 }
 
-export function getTeams(params: TeamsQuery = {}): Promise<Team[]> {
-  return apiGet<Team[]>(`/api/teams${buildQuery({ leagueId: params.leagueId })}`);
+export function getTeams(params: TeamsQuery = {}, init?: RequestInit): Promise<Team[]> {
+  return apiGet<Team[]>(`/api/teams${buildQuery({ leagueId: params.leagueId })}`, init);
 }
 
-export function getStandings(params: StandingsQuery): Promise<StandingRow[]> {
+export function getStandings(params: StandingsQuery, init?: RequestInit): Promise<StandingRow[]> {
   return apiGet<StandingRow[]>(
     `/api/standings${buildQuery({ leagueId: params.leagueId, season: params.season ?? "2026/27" })}`,
+    init,
   );
 }
 
-export function getMatches(params: MatchesQuery = {}): Promise<Match[]> {
-  return apiGet<Match[]>(`/api/matches${buildQuery({ leagueId: params.leagueId, status: params.status })}`);
+export function getMatches(params: MatchesQuery = {}, init?: RequestInit): Promise<Match[]> {
+  return apiGet<Match[]>(`/api/matches${buildQuery({ leagueId: params.leagueId, status: params.status })}`, init);
 }

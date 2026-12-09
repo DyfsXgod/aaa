@@ -1,4 +1,4 @@
-import type { Player } from '../../types'
+import type { Player, Team } from '../../types'
 import { getTeam } from '../../data'
 import { cn } from '../../lib/utils'
 
@@ -13,12 +13,14 @@ export function PlayerAvatar({
   player,
   size = 'md',
   className,
+  team: teamProp,
 }: {
   player: Player
   size?: keyof typeof sizes
   className?: string
+  team?: Team
 }) {
-  const team = getTeam(player.teamId)
+  const team = teamProp ?? getTeam(player.teamId)
   const initials = player.name
     .split(' ')
     .map((part) => part[0])
