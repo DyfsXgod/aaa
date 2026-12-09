@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowUpRight,
   CalendarDays,
+  CalendarX,
   Check,
   Clock3,
   Flag,
@@ -15,17 +16,11 @@ import {
   Trophy,
   Users,
 } from 'lucide-react'
-import {
-  getLeague,
-  getMatch,
-  getTeam,
-  opponentOf,
-  squadForTeam,
-  standingFor,
-  standings,
-} from '../data'
+import { matchById, squadForTeam } from '../data'
+import { useFootballData } from '../context/FootballDataContext'
 import { cn, statusLabel } from '../lib/utils'
 import { useFavorites } from '../context/FavoritesContext'
+import { EmptyState } from '../components/ui/EmptyState'
 import { FadeIn } from '../components/ui/FadeIn'
 import { Scoreboard } from '../components/matches/Scoreboard'
 import { MatchTimeline } from '../components/matches/MatchTimeline'
@@ -40,16 +35,51 @@ import { LeagueBadge } from '../components/ui/LeagueBadge'
 export function MatchDetailPage() {
   const { matchId = 'm-live-1' } = useParams()
   const navigate = useNavigate()
-  const match = getMatch(matchId)
+  const { getTeam, getLeague, matches, standings } = useFootballData()
+  const { isMatchFavorite, toggleMatch } = useFavorites()
+  const [copied, setCopied] = useState(false)
+
+  const match = matches.find((item) => item.id === matchId) ?? matchById.get(matchId)
+
+  if (!match) {
+    return (
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-muted transition hover:text-white"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back
+          </button>
+          <Link
+            to="/matches"
+            className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-muted transition hover:text-accent"
+          >
+            <CalendarDays className="h-3 w-3" />
+            All matches
+            <ArrowUpRight className="h-3 w-3" />
+          </Link>
+        </div>
+
+        <EmptyState
+          icon={CalendarX}
+          title="Match not found"
+          description={`We couldn't find a match with the ID "${matchId}". It may have been removed or the link may be incorrect.`}
+          action={{ label: 'Browse all matches', to: '/matches' }}
+        />
+      </div>
+    )
+  }
+
   const home = getTeam(match.homeTeamId)
   const away = getTeam(match.awayTeamId)
   const league = getLeague(match.leagueId)
-  const { isMatchFavorite, toggleMatch } = useFavorites()
   const favorite = isMatchFavorite(match.id)
-  const [copied, setCopied] = useState(false)
   const played = match.status === 'live' || match.status === 'halftime' || match.status === 'finished'
-  const homeStanding = standingFor(match.leagueId, home.id)
-  const awayStanding = standingFor(match.leagueId, away.id)
+  const homeStanding = (standings[match.leagueId] ?? []).find((row) => row.teamId === home.id)
+  const awayStanding = (standings[match.leagueId] ?? []).find((row) => row.teamId === away.id)
   const homeSquad = [...squadForTeam(home.id)].sort((a, b) => b.stats.rating - a.stats.rating).slice(0, 3)
   const awaySquad = [...squadForTeam(away.id)].sort((a, b) => b.stats.rating - a.stats.rating).slice(0, 3)
 
@@ -341,7 +371,7 @@ export function MatchDetailPage() {
               <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-muted">vs</span>
               <TeamCrest team={away} size="sm" />
               <Link
-                to={`/teams/${opponentOf(match, home.id).id}`}
+                to={`/teams/${away.id}`}
                 className="ml-auto text-[10px] font-semibold text-muted transition hover:text-accent"
               >
                 Club pages

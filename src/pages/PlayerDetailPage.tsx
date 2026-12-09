@@ -32,7 +32,8 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { getPlayer, getTeam, players, squadForTeam, topAssists, topRated, topScorers } from '../data'
+import { getPlayer, players, squadForTeam, topAssists, topRated, topScorers } from '../data'
+import { useFootballData } from '../context/FootballDataContext'
 import { axisTickStyle, chartTooltipStyle, gridStroke } from '../lib/chart'
 import { cn, formatNumber, getPlayerAttributes, positionLabel } from '../lib/utils'
 import { FadeIn } from '../components/ui/FadeIn'
@@ -54,6 +55,7 @@ const attributeLabels: Record<string, string> = {
 export function PlayerDetailPage() {
   const { playerId = 'erling-haaland' } = useParams()
   const navigate = useNavigate()
+  const { getTeam } = useFootballData()
   const player = getPlayer(playerId)
   const team = getTeam(player.teamId)
   const attributes = getPlayerAttributes(player)

@@ -9,7 +9,7 @@ import {
   UserRound,
   Users,
 } from 'lucide-react'
-import { getMatch, getTeam, matchById, teamById } from '../data'
+import { useFootballData } from '../context/FootballDataContext'
 import { useFavorites } from '../context/FavoritesContext'
 import { PageHeader } from '../components/ui/PageHeader'
 import { SectionHeader } from '../components/ui/SectionHeader'
@@ -20,8 +20,9 @@ import { MatchRow } from '../components/matches/MatchRow'
 
 export function FavoritesPage() {
   const { teamIds, matchIds, favoriteCount, clearAll } = useFavorites()
-  const favoriteTeams = teamIds.filter((id) => teamById.has(id)).map(getTeam)
-  const favoriteMatches = matchIds.filter((id) => matchById.has(id)).map(getMatch)
+  const { teams, matches, getTeam } = useFootballData()
+  const favoriteTeams = teamIds.filter((id) => teams.some((team) => team.id === id)).map(getTeam)
+  const favoriteMatches = matchIds.flatMap((id) => matches.filter((match) => match.id === id))
   const liveCount = favoriteMatches.filter(
     (match) => match.status === 'live' || match.status === 'halftime',
   ).length

@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { MapPin } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { Match } from '../../types'
-import { getLeague, getTeam } from '../../data'
+import { useFootballData } from '../../context/FootballDataContext'
 import { cn, statusLabel } from '../../lib/utils'
 import { TeamCrest } from '../ui/TeamCrest'
 import { LeagueBadge } from '../ui/LeagueBadge'
@@ -17,6 +17,7 @@ export function Scoreboard({
   actions?: ReactNode
   className?: string
 }) {
+  const { getTeam, getLeague } = useFootballData()
   const home = getTeam(match.homeTeamId)
   const away = getTeam(match.awayTeamId)
   const league = getLeague(match.leagueId)

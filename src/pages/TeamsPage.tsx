@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, Search, SlidersHorizontal, Star, Users } from 'lucide-react'
-import { leagues, teams } from '../data'
+import { useFootballData } from '../context/FootballDataContext'
 import { PageHeader } from '../components/ui/PageHeader'
 import { FilterChips } from '../components/ui/FilterChips'
 import { FadeIn } from '../components/ui/FadeIn'
@@ -11,6 +11,7 @@ import { EmptyState } from '../components/ui/EmptyState'
 export function TeamsPage() {
   const [query, setQuery] = useState('')
   const [leagueFilter, setLeagueFilter] = useState('all')
+  const { leagues, teams } = useFootballData()
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -23,7 +24,7 @@ export function TeamsPage() {
           .includes(q)
       return leagueOk && queryOk
     })
-  }, [query, leagueFilter])
+  }, [query, leagueFilter, teams])
 
   const leagueOptions = [
     { value: 'all', label: 'All leagues', count: teams.length },

@@ -23,15 +23,8 @@ import {
   Tooltip,
   XAxis,
 } from 'recharts'
-import {
-  getLeague,
-  getTeam,
-  matchesForTeam,
-  opponentOf,
-  squadForTeam,
-  standingFor,
-  standings,
-} from '../data'
+import { squadForTeam } from '../data'
+import { useFootballData } from '../context/FootballDataContext'
 import { chartTooltipStyle } from '../lib/chart'
 import { cn } from '../lib/utils'
 import { useFavorites } from '../context/FavoritesContext'
@@ -49,15 +42,21 @@ const positionOrder = { GK: 0, DF: 1, MF: 2, FW: 3 } as const
 export function TeamDetailPage() {
   const { teamId = 'arsenal' } = useParams()
   const navigate = useNavigate()
+  const { getTeam, getLeague, matches, standings } = useFootballData()
   const team = getTeam(teamId)
   const league = getLeague(team.leagueId)
   const squad = [...squadForTeam(team.id)].sort(
     (a, b) => positionOrder[a.position] - positionOrder[b.position] || b.stats.goals - a.stats.goals,
   )
-  const standing = standingFor(team.leagueId, team.id)
-  const teamMatches = matchesForTeam(team.id)
+  const standing = (standings[team.leagueId] ?? []).find((row) => row.teamId === team.id)
+  const teamMatches = matches.filter(
+    (match) => match.homeTeamId === team.id || match.awayTeamId === team.id,
+  )
   const upcoming = teamMatches.filter((match) => match.status !== 'finished')
   const nextMatch = upcoming[0]
+  const nextOpponent = nextMatch
+    ? getTeam(nextMatch.homeTeamId === team.id ? nextMatch.awayTeamId : nextMatch.homeTeamId)
+    : team
   const { isTeamFavorite, toggleTeam } = useFavorites()
   const favorite = isTeamFavorite(team.id)
   const topPlayer = [...squad].sort((a, b) => b.stats.rating - a.stats.rating)[0]
@@ -255,13 +254,13 @@ export function TeamDetailPage() {
                   </Link>
                   <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-muted">vs</span>
                   <Link
-                    to={`/teams/${opponentOf(nextMatch, team.id).id}`}
+                    to={`/teams/${nextOpponent.id}`}
                     className="flex min-w-0 items-center gap-2"
                   >
                     <span className="truncate text-[12px] font-semibold text-slate-200">
-                      {opponentOf(nextMatch, team.id).shortName}
+                      {nextOpponent.shortName}
                     </span>
-                    <TeamCrest team={opponentOf(nextMatch, team.id)} size="sm" />
+                    <TeamCrest team={nextOpponent} size="sm" />
                   </Link>
                 </div>
                 <Link

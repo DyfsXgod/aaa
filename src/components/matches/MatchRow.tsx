@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { MapPin, Star } from 'lucide-react'
 import type { League, Match, Team } from '../../types'
-import { getLeague, getTeam } from '../../data'
+import { useFootballData } from '../../context/FootballDataContext'
 import { cn } from '../../lib/utils'
 import { useFavorites } from '../../context/FavoritesContext'
 import { TeamCrest } from '../ui/TeamCrest'
@@ -20,6 +20,7 @@ export function MatchRow({
   awayTeam?: Team
   league?: League
 }) {
+  const { getTeam, getLeague } = useFootballData()
   const home = homeTeam ?? getTeam(match.homeTeamId)
   const away = awayTeam ?? getTeam(match.awayTeamId)
   const league = leagueProp ?? getLeague(match.leagueId)

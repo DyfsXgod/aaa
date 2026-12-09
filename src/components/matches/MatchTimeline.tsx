@@ -1,6 +1,6 @@
 import { ArrowLeftRight, Flag, Goal, Square, Tv, Zap } from 'lucide-react'
 import type { Match, MatchEventType } from '../../types'
-import { getTeam } from '../../data'
+import { useFootballData } from '../../context/FootballDataContext'
 import { cn } from '../../lib/utils'
 import { TeamCrest } from '../ui/TeamCrest'
 
@@ -15,6 +15,7 @@ const eventMeta: Record<MatchEventType, { icon: typeof Goal; tone: string; label
 }
 
 export function MatchTimeline({ match, limit }: { match: Match; limit?: number }) {
+  const { getTeam } = useFootballData()
   const events = [...match.events].sort((a, b) => b.minute - a.minute)
   const shown = typeof limit === 'number' ? events.slice(0, limit) : events
 

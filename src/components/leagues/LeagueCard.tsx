@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, Trophy } from 'lucide-react'
 import type { League } from '../../types'
-import { teamsInLeague } from '../../data'
+import { useFootballData } from '../../context/FootballDataContext'
 
 export function LeagueCard({ league, teamCount }: { league: League; teamCount?: number }) {
-  const count = teamCount ?? teamsInLeague(league.id).length
+  const { teams } = useFootballData()
+  const count = teamCount ?? teams.filter((team) => team.leagueId === league.id).length
 
   return (
     <Link

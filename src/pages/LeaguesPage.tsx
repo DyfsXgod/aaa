@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, ChevronRight, Goal, Layers, Star, Trophy } from 'lucide-react'
-import { leagues, matches, playersInLeague, standings, teams } from '../data'
+import { playersInLeague } from '../data'
+import { useFootballData } from '../context/FootballDataContext'
 import { cn } from '../lib/utils'
 import { PageHeader } from '../components/ui/PageHeader'
 import { FadeIn } from '../components/ui/FadeIn'
@@ -12,6 +13,7 @@ import { StandingTable } from '../components/leagues/StandingTable'
 import { ScorerRow } from '../components/players/ScorerRow'
 
 export function LeaguesPage() {
+  const { leagues, matches, standings, teams } = useFootballData()
   const [selected, setSelected] = useState(leagues[0].id)
   const league = leagues.find((item) => item.id === selected) ?? leagues[0]
   const rows = standings[league.id] ?? []

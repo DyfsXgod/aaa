@@ -14,7 +14,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { cn } from '../../lib/utils'
-import { getTeam, liveMatches } from '../../data'
+import { useFootballData } from '../../context/FootballDataContext'
 import { useFavorites } from '../../context/FavoritesContext'
 import { Logo } from '../ui/Logo'
 import { TeamCrest } from '../ui/TeamCrest'
@@ -29,7 +29,7 @@ interface NavItem {
 
 const primaryNav: NavItem[] = [
   { label: 'Home', to: '/', icon: Home, end: true },
-  { label: 'Live', to: '/live', icon: Radio, badge: liveMatches.length },
+  { label: 'Live', to: '/live', icon: Radio },
   { label: 'Matches', to: '/matches', icon: CalendarDays },
   { label: 'Leagues', to: '/leagues', icon: Trophy },
   { label: 'Teams', to: '/teams', icon: Users },
@@ -81,8 +81,12 @@ function NavRow({ item, onNavigate }: { item: NavItem; onNavigate: () => void })
 }
 
 export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { getTeam, liveMatches } = useFootballData()
   const { teamIds, favoriteCount } = useFavorites()
   const followed = teamIds.slice(0, 4).map(getTeam)
+  const navItems = primaryNav.map((item) =>
+    item.to === '/live' ? { ...item, badge: liveMatches.length } : item,
+  )
 
   return (
     <>
@@ -117,7 +121,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
         <div className="no-scrollbar flex-1 overflow-y-auto px-3 py-5">
           <p className="px-3 pb-2 text-[9px] font-bold uppercase tracking-[0.22em] text-muted/70">Menu</p>
           <nav className="space-y-1">
-            {primaryNav.map((item) => (
+            {navItems.map((item) => (
               <NavRow key={item.to} item={item} onNavigate={onClose} />
             ))}
           </nav>

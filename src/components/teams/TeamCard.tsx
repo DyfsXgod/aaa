@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, Building2, MapPin } from 'lucide-react'
 import type { Team } from '../../types'
-import { getLeague } from '../../data'
+import { useFootballData } from '../../context/FootballDataContext'
 import { TeamCrest } from '../ui/TeamCrest'
 import { FormPills } from '../ui/FormPills'
 
 export function TeamCard({ team }: { team: Team }) {
+  const { getLeague } = useFootballData()
   const league = getLeague(team.leagueId)
 
   return (

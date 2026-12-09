@@ -14,7 +14,8 @@ import {
   Star,
   Target,
 } from 'lucide-react'
-import { getTeam, leagues, players, topAssists, topRated, topScorers } from '../data'
+import { players, topAssists, topRated, topScorers } from '../data'
+import { useFootballData } from '../context/FootballDataContext'
 import type { Player, PlayerStats } from '../types'
 import { cn, positionShort } from '../lib/utils'
 import { PageHeader } from '../components/ui/PageHeader'
@@ -69,6 +70,7 @@ const spotlightCards = [
 ]
 
 export function PlayersPage() {
+  const { getTeam, leagues } = useFootballData()
   const [query, setQuery] = useState('')
   const [position, setPosition] = useState('all')
   const [leagueFilter, setLeagueFilter] = useState('all')
@@ -88,7 +90,7 @@ export function PlayersPage() {
           .includes(q)
       return leagueOk && positionOk && queryOk
     })
-  }, [query, position, leagueFilter])
+  }, [query, position, leagueFilter, getTeam])
 
   const sorted = useMemo(() => {
     const list = [...filtered]

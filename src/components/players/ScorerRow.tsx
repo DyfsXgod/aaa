@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import type { Player, Team } from '../../types'
-import { getTeam } from '../../data'
+import { useFootballData } from '../../context/FootballDataContext'
 import { PlayerAvatar } from '../ui/PlayerAvatar'
 import { TeamCrest } from '../ui/TeamCrest'
 
@@ -17,6 +17,7 @@ export function ScorerRow({
   showTeam?: boolean
   team?: Team
 }) {
+  const { getTeam } = useFootballData()
   const team = teamProp ?? getTeam(player.teamId)
   const metricValue =
     metric === 'goals'

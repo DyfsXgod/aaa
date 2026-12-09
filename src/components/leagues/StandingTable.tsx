@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import type { StandingRow } from '../../types'
-import { getTeam } from '../../data'
+import { useFootballData } from '../../context/FootballDataContext'
 import { cn } from '../../lib/utils'
 import { TeamCrest } from '../ui/TeamCrest'
 import { FormPills } from '../ui/FormPills'
@@ -16,6 +16,7 @@ export function StandingTable({
   highlightTop?: number
   highlightTeamId?: string
 }) {
+  const { getTeam } = useFootballData()
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[520px] border-separate border-spacing-0 text-left">

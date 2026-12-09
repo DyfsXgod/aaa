@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, CalendarDays, Clock3, Filter, MapPin, Radio, Star } from 'lucide-react'
-import { getLeague, leagues, matches } from '../data'
+import { useFootballData } from '../context/FootballDataContext'
 import { cn } from '../lib/utils'
 import { PageHeader } from '../components/ui/PageHeader'
 import { FilterChips } from '../components/ui/FilterChips'
@@ -18,13 +18,14 @@ const statusOptions = [
 ]
 
 export function MatchesPage() {
+  const { getLeague, leagues, matches } = useFootballData()
   const dates = useMemo(() => {
     const order: string[] = []
     matches.forEach((match) => {
       if (!order.includes(match.dateLabel)) order.push(match.dateLabel)
     })
     return order
-  }, [])
+  }, [matches])
 
   const [date, setDate] = useState('Today')
   const [status, setStatus] = useState('all')

@@ -38,7 +38,8 @@ import {
   teamOfTheWeek,
   teamXG,
 } from '../data/analytics'
-import { getPlayer, getTeam, matches, topScorers, totalGoals } from '../data'
+import { getPlayer } from '../data'
+import { useFootballData } from '../context/FootballDataContext'
 import { axisTickStyle, chartColors, chartTooltipStyle, gridStroke } from '../lib/chart'
 import { cn } from '../lib/utils'
 import { PageHeader } from '../components/ui/PageHeader'
@@ -50,6 +51,7 @@ import { TeamCrest } from '../components/ui/TeamCrest'
 import { RatingRing } from '../components/ui/RatingRing'
 
 export function AnalyticsPage() {
+  const { getTeam, matches, topScorers, totalGoals } = useFootballData()
   const avgGoals = leagueMetrics.reduce((sum, league) => sum + league.goalsPerMatch, 0) / leagueMetrics.length
   const avgXG = leagueMetrics.reduce((sum, league) => sum + league.xGPerMatch, 0) / leagueMetrics.length
   const avgCards = leagueMetrics.reduce((sum, league) => sum + league.cardsPerMatch, 0) / leagueMetrics.length

@@ -1,5 +1,5 @@
 import type { Player, Team } from '../../types'
-import { getTeam } from '../../data'
+import { useFootballData } from '../../context/FootballDataContext'
 import { cn } from '../../lib/utils'
 
 const sizes = {
@@ -20,6 +20,7 @@ export function PlayerAvatar({
   className?: string
   team?: Team
 }) {
+  const { getTeam } = useFootballData()
   const team = teamProp ?? getTeam(player.teamId)
   const initials = player.name
     .split(' ')

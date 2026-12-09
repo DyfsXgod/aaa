@@ -24,15 +24,8 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import {
-  getLeague,
-  getTeam,
-  leagueGoals,
-  matchesForLeague,
-  playersInLeague,
-  standings,
-  teamsInLeague,
-} from '../data'
+import { playersInLeague } from '../data'
+import { useFootballData } from '../context/FootballDataContext'
 import { axisTickStyle, chartTooltipStyle, gridStroke } from '../lib/chart'
 import { cn } from '../lib/utils'
 import { FadeIn } from '../components/ui/FadeIn'
@@ -56,15 +49,18 @@ const tabs: { id: Tab; label: string; icon: typeof Goal }[] = [
 export function LeagueDetailPage() {
   const { leagueId = 'premier-league' } = useParams()
   const navigate = useNavigate()
+  const { getLeague, getTeam, matches, standings, teams: allTeams } = useFootballData()
   const league = getLeague(leagueId)
   const [tab, setTab] = useState<Tab>('overview')
 
   const rows = standings[league.id] ?? []
-  const leagueMatches = matchesForLeague(league.id)
-  const teams = teamsInLeague(league.id)
+  const leagueMatches = matches.filter((match) => match.leagueId === league.id)
+  const teams = allTeams.filter((team) => team.leagueId === league.id)
   const scorers = [...playersInLeague(league.id)].sort((a, b) => b.stats.goals - a.stats.goals)
   const playedMatches = leagueMatches.filter((match) => match.status !== 'scheduled')
-  const goals = leagueGoals(league.id)
+  const goals = leagueMatches
+    .filter((match) => match.status !== 'scheduled')
+    .reduce((total, match) => total + match.homeScore + match.awayScore, 0)
   const fixtures = leagueMatches.filter((match) => match.status !== 'finished')
   const results = leagueMatches.filter((match) => match.status === 'finished')
 
@@ -78,7 +74,7 @@ export function LeagueDetailPage() {
           conceded: row.goalsAgainst,
           teamId: row.teamId,
         })),
-    [rows],
+    [rows, getTeam],
   )
 
   const fixtureGroups = Array.from(

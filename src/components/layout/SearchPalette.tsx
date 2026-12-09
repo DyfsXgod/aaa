@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowUpRight, CornerDownLeft, Search, Sparkles, X } from 'lucide-react'
-import { leagues, matches, players, teams, getLeague, getTeam } from '../../data'
+import { useFootballData } from '../../context/FootballDataContext'
 import { cn } from '../../lib/utils'
 import { TeamCrest } from '../ui/TeamCrest'
 import { PlayerAvatar } from '../ui/PlayerAvatar'
@@ -18,6 +18,7 @@ interface Result {
 }
 
 function useSearchResults(query: string) {
+  const { leagues, matches, players, teams, getLeague, getTeam } = useFootballData()
   const q = query.trim().toLowerCase()
 
   return useMemo(() => {
@@ -144,7 +145,7 @@ function useSearchResults(query: string) {
     if (leagueResults.length) groups.push({ title: 'Leagues', results: leagueResults })
     if (matchResults.length) groups.push({ title: 'Matches', results: matchResults })
     return groups
-  }, [q])
+  }, [q, leagues, matches, players, teams, getLeague, getTeam])
 }
 
 export function SearchPalette({ open, onClose }: { open: boolean; onClose: () => void }) {

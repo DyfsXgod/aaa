@@ -11,15 +11,8 @@ import {
   Star,
   Target,
 } from 'lucide-react'
-import {
-  getLeague,
-  getTeam,
-  leagues,
-  liveMatches,
-  standings,
-  todayMatches,
-} from '../data'
 import { cn } from '../lib/utils'
+import { useFootballData } from '../context/FootballDataContext'
 import { useFavorites } from '../context/FavoritesContext'
 import { PageHeader } from '../components/ui/PageHeader'
 import { StatTile } from '../components/ui/StatTile'
@@ -36,12 +29,13 @@ import { StandingTable } from '../components/leagues/StandingTable'
 
 export function LivePage() {
   const [leagueFilter, setLeagueFilter] = useState('all')
+  const { getLeague, getTeam, leagues, liveMatches, standings, todayMatches } = useFootballData()
   const { isMatchFavorite, toggleMatch } = useFavorites()
 
   const filtered = leagueFilter === 'all' ? liveMatches : liveMatches.filter((m) => m.leagueId === leagueFilter)
   const spotlight = filtered[0] ?? liveMatches[0]
   const scheduledToday = todayMatches.filter((match) => match.status === 'scheduled')
-  const favorite = isMatchFavorite(spotlight.id)
+  const favorite = spotlight ? isMatchFavorite(spotlight.id) : false
 
   const liveGoals = liveMatches.reduce((total, match) => total + match.homeScore + match.awayScore, 0)
   const liveXG = liveMatches.reduce((total, match) => total + match.stats.xG[0] + match.stats.xG[1], 0)
@@ -106,61 +100,63 @@ export function LivePage() {
       <FadeIn delay={0.08}>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((match) => (
-            <LiveMatchCard key={match.id} match={match} featured={match.id === spotlight.id} />
+            <LiveMatchCard key={match.id} match={match} featured={match.id === spotlight?.id} />
           ))}
         </div>
       </FadeIn>
 
-      <FadeIn delay={0.12}>
-        <SectionHeader
-          icon={Activity}
-          title="Match centre spotlight"
-          subtitle={`${getTeam(spotlight.homeTeamId).name} vs ${getTeam(spotlight.awayTeamId).name}`}
-          action={{ label: 'Open full match', to: `/matches/${spotlight.id}` }}
-        />
-        <Scoreboard
-          match={spotlight}
-          actions={
-            <button
-              type="button"
-              onClick={() => toggleMatch(spotlight.id)}
-              className={cn(
-                'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] transition',
-                favorite
-                  ? 'border-amber/25 bg-amber/10 text-amber'
-                  : 'border-white/10 bg-white/[0.04] text-muted hover:text-amber',
-              )}
-            >
-              <Star className={cn('h-3 w-3', favorite && 'fill-current')} />
-              {favorite ? 'Saved' : 'Save match'}
-            </button>
-          }
-        />
+      {spotlight && (
+        <FadeIn delay={0.12}>
+          <SectionHeader
+            icon={Activity}
+            title="Match centre spotlight"
+            subtitle={`${getTeam(spotlight.homeTeamId).name} vs ${getTeam(spotlight.awayTeamId).name}`}
+            action={{ label: 'Open full match', to: `/matches/${spotlight.id}` }}
+          />
+          <Scoreboard
+            match={spotlight}
+            actions={
+              <button
+                type="button"
+                onClick={() => toggleMatch(spotlight.id)}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] transition',
+                  favorite
+                    ? 'border-amber/25 bg-amber/10 text-amber'
+                    : 'border-white/10 bg-white/[0.04] text-muted hover:text-amber',
+                )}
+              >
+                <Star className={cn('h-3 w-3', favorite && 'fill-current')} />
+                {favorite ? 'Saved' : 'Save match'}
+              </button>
+            }
+          />
 
-        <div className="mt-4 grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
-          <div className="card p-4 sm:p-5">
-            <h3 className="mb-4 font-display text-sm font-bold text-white">Key events</h3>
-            <MatchTimeline match={spotlight} limit={6} />
-          </div>
-          <div className="card p-4 sm:p-5">
-            <h3 className="mb-4 font-display text-sm font-bold text-white">Match stats</h3>
-            <div className="space-y-4">
-              <StatBar label="Possession" home={spotlight.stats.possession[0]} away={spotlight.stats.possession[1]} suffix="%" />
-              <StatBar label="Shots" home={spotlight.stats.shots[0]} away={spotlight.stats.shots[1]} />
-              <StatBar label="On target" home={spotlight.stats.shotsOnTarget[0]} away={spotlight.stats.shotsOnTarget[1]} />
-              <StatBar label="Expected goals" home={spotlight.stats.xG[0]} away={spotlight.stats.xG[1]} decimals={1} />
-              <StatBar label="Corners" home={spotlight.stats.corners[0]} away={spotlight.stats.corners[1]} />
+          <div className="mt-4 grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
+            <div className="card p-4 sm:p-5">
+              <h3 className="mb-4 font-display text-sm font-bold text-white">Key events</h3>
+              <MatchTimeline match={spotlight} limit={6} />
             </div>
-            <Link
-              to={`/matches/${spotlight.id}`}
-              className="mt-5 flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] py-2.5 text-[11px] font-semibold text-slate-300 transition hover:border-accent/25 hover:text-accent"
-            >
-              Full stats
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
+            <div className="card p-4 sm:p-5">
+              <h3 className="mb-4 font-display text-sm font-bold text-white">Match stats</h3>
+              <div className="space-y-4">
+                <StatBar label="Possession" home={spotlight.stats.possession[0]} away={spotlight.stats.possession[1]} suffix="%" />
+                <StatBar label="Shots" home={spotlight.stats.shots[0]} away={spotlight.stats.shots[1]} />
+                <StatBar label="On target" home={spotlight.stats.shotsOnTarget[0]} away={spotlight.stats.shotsOnTarget[1]} />
+                <StatBar label="Expected goals" home={spotlight.stats.xG[0]} away={spotlight.stats.xG[1]} decimals={1} />
+                <StatBar label="Corners" home={spotlight.stats.corners[0]} away={spotlight.stats.corners[1]} />
+              </div>
+              <Link
+                to={`/matches/${spotlight.id}`}
+                className="mt-5 flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] py-2.5 text-[11px] font-semibold text-slate-300 transition hover:border-accent/25 hover:text-accent"
+              >
+                Full stats
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
           </div>
-        </div>
-      </FadeIn>
+        </FadeIn>
+      )}
 
       <div className="grid gap-5 lg:grid-cols-2">
         <FadeIn delay={0.14}>
@@ -209,7 +205,7 @@ export function LivePage() {
               action={{ label: 'Full table', to: '/leagues/premier-league' }}
               className="mb-2"
             />
-            <StandingTable rows={standings['premier-league'].slice(0, 5)} compact />
+            <StandingTable rows={(standings['premier-league'] ?? []).slice(0, 5)} compact />
             <Link
               to="/leagues/premier-league"
               className="mt-3 flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] py-2.5 text-[11px] font-semibold text-slate-300 transition hover:border-accent/25 hover:text-accent"

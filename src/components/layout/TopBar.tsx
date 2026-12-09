@@ -13,11 +13,12 @@ import {
   UserRound,
 } from 'lucide-react'
 import { cn, todayLabel } from '../../lib/utils'
-import { liveMatches } from '../../data'
+import { useFootballData } from '../../context/FootballDataContext'
 import { useFavorites } from '../../context/FavoritesContext'
 import { SearchPalette } from './SearchPalette'
 
 export function TopBar({ onOpenNav }: { onOpenNav: () => void }) {
+  const { liveMatches } = useFootballData()
   const { favoriteCount } = useFavorites()
   const [searchOpen, setSearchOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
