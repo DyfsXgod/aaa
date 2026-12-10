@@ -1,6 +1,7 @@
 import type { Team } from '../types'
+import { getTeamLogoUrl } from './images'
 
-export const teams: Team[] = [
+const baseTeams: Team[] = [
   {
     id: 'arsenal',
     name: 'Arsenal',
@@ -392,3 +393,8 @@ export const teams: Team[] = [
     form: ['W', 'L', 'D', 'L', 'W'],
   },
 ]
+
+export const teams: Team[] = baseTeams.map((team) => ({
+  ...team,
+  logoUrl: team.logoUrl ?? getTeamLogoUrl(team.id) ?? null,
+}))

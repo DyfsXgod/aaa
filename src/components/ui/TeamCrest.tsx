@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import type { Team } from '../../types'
+import { getTeamLogoSources } from '../../data/images'
 import { cn } from '../../lib/utils'
 
 const sizes = {
@@ -18,11 +19,12 @@ interface TeamCrestProps {
 }
 
 export function TeamCrest({ team, size = 'md', className, glow = false }: TeamCrestProps) {
-  const [imageFailed, setImageFailed] = useState(false)
-  const showImage = Boolean(team.logoUrl) && !imageFailed
+  const sources = getTeamLogoSources(team.id, team.logoUrl)
+  const [sourceIndex, setSourceIndex] = useState(0)
+  const src = sources[sourceIndex]
 
   useEffect(() => {
-    setImageFailed(false)
+    setSourceIndex(0)
   }, [team.id, team.logoUrl])
 
   const style: CSSProperties = {
@@ -49,13 +51,15 @@ export function TeamCrest({ team, size = 'md', className, glow = false }: TeamCr
           background: `radial-gradient(circle at 30% 10%, ${team.colors.accent}55, transparent 55%)`,
         }}
       />
-      {showImage ? (
+      {src ? (
         <img
-          src={team.logoUrl ?? undefined}
+          src={src}
           alt=""
           loading="lazy"
-          className="relative h-[72%] w-[72%] object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]"
-          onError={() => setImageFailed(true)}
+          decoding="async"
+          referrerPolicy="no-referrer"
+          className="relative h-[78%] w-[78%] object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]"
+          onError={() => setSourceIndex((index) => index + 1)}
         />
       ) : (
         <span className="relative">{team.code}</span>
