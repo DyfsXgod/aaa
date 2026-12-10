@@ -29,9 +29,7 @@ export function TeamCrest({ team, size = 'md', className, glow = false }: TeamCr
 
   const style: CSSProperties = {
     background: `linear-gradient(145deg, ${team.colors.primary} 0%, ${team.colors.secondary} 85%)`,
-    boxShadow: glow
-      ? `0 10px 22px -18px ${team.colors.primary}, inset 0 1px 0 rgba(255,255,255,.18)`
-      : 'inset 0 1px 0 rgba(255,255,255,.18)',
+    boxShadow: glow ? `0 10px 22px -18px ${team.colors.primary}` : undefined,
   }
 
   return (
@@ -44,7 +42,6 @@ export function TeamCrest({ team, size = 'md', className, glow = false }: TeamCr
       )}
       aria-hidden="true"
     >
-      <span className="absolute inset-x-1 top-0.5 h-px bg-white/35" />
       <span
         className="absolute inset-0 opacity-40"
         style={{
@@ -64,10 +61,6 @@ export function TeamCrest({ team, size = 'md', className, glow = false }: TeamCr
       ) : (
         <span className="relative">{team.code}</span>
       )}
-      <span
-        className="absolute bottom-1 right-1 h-1 w-1 rounded-full"
-        style={{ background: team.colors.accent }}
-      />
     </span>
   )
 }
