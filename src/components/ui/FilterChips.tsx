@@ -1,3 +1,5 @@
+import { useId } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
 import { cn } from '../../lib/utils'
 
 interface FilterOption {
@@ -17,6 +19,8 @@ export function FilterChips({
   onChange: (value: string) => void
   className?: string
 }) {
+  const reduce = useReducedMotion()
+  const id = useId()
   return (
     <div className={cn('flex flex-wrap items-center gap-1.5', className)}>
       {options.map((option) => {
@@ -27,17 +31,24 @@ export function FilterChips({
             type="button"
             onClick={() => onChange(option.value)}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition',
+              'relative inline-flex items-center gap-1.5 overflow-hidden rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-all duration-200 active:scale-[0.98]',
               active
-                ? 'border-accent/30 bg-accent/10 text-accent'
-                : 'border-white/[0.07] bg-white/[0.025] text-muted hover:border-white/15 hover:text-slate-200',
+                ? 'border-accent/30 text-accent shadow-[0_0_0_1px_rgba(61,220,132,0.04)]'
+                : 'border-white/[0.07] bg-white/[0.025] text-muted hover:border-white/15 hover:bg-white/[0.04] hover:text-slate-200',
             )}
           >
-            {option.label}
+            {active && (
+              <motion.span
+                layoutId={`filter-chip-active-${id}`}
+                className="absolute inset-0 bg-accent/10"
+                transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 38 }}
+              />
+            )}
+            <span className="relative">{option.label}</span>
             {option.count !== undefined && (
               <span
                 className={cn(
-                  'tabular rounded px-1 text-[9px] font-extrabold',
+                  'tabular relative rounded px-1 text-[9px] font-extrabold transition-colors duration-200',
                   active ? 'bg-accent/15 text-accent' : 'bg-white/[0.06] text-slate-400',
                 )}
               >

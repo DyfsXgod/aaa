@@ -66,7 +66,7 @@ export function TopBar({ onOpenNav }: { onOpenNav: () => void }) {
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
-            className="group flex h-10 w-10 shrink-0 items-center justify-center gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.03] px-0 text-left text-muted transition hover:border-white/15 hover:bg-white/[0.05] sm:w-full sm:max-w-[380px] sm:justify-start sm:px-3.5"
+            className="group flex h-10 w-10 shrink-0 items-center justify-center gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.03] px-0 text-left text-muted transition-all duration-200 hover:border-white/15 hover:bg-white/[0.05] active:scale-[0.98] sm:w-full sm:max-w-[380px] sm:justify-start sm:px-3.5"
             aria-label="Search FOOTLY"
           >
             <Search className="h-4 w-4 shrink-0 text-muted transition group-hover:text-accent" />
@@ -97,7 +97,7 @@ export function TopBar({ onOpenNav }: { onOpenNav: () => void }) {
 
             <Link
               to="/favorites"
-              className="relative flex h-10 items-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.03] px-2.5 text-[11px] font-semibold text-slate-300 transition hover:border-amber/25 hover:text-amber sm:px-3"
+              className="relative flex h-10 items-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.03] px-2.5 text-[11px] font-semibold text-slate-300 transition-all duration-200 hover:border-amber/25 hover:text-amber active:scale-[0.98] sm:px-3"
               aria-label={`${favoriteCount} favorites`}
             >
               <Star className="h-4 w-4" />

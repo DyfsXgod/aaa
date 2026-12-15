@@ -1,3 +1,4 @@
+import { motion, useReducedMotion } from 'framer-motion'
 import type { Match } from '../../types'
 import { cn } from '../../lib/utils'
 
@@ -12,13 +13,14 @@ export function LivePill({
 }) {
   const isLive = match.status === 'live'
   const isHalf = match.status === 'halftime'
+  const reduce = useReducedMotion()
 
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[10px] font-bold uppercase tracking-[0.12em]',
+        'inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[10px] font-bold uppercase tracking-[0.12em] transition-colors duration-300',
         isLive
-          ? 'border-accent/25 bg-accent/10 text-accent'
+          ? 'border-accent/25 bg-accent/10 text-accent shadow-[0_0_0_1px_rgba(61,220,132,0.04)]'
           : isHalf
             ? 'border-amber/25 bg-amber/10 text-amber'
             : 'border-white/10 bg-white/5 text-slate-300',
@@ -27,19 +29,24 @@ export function LivePill({
     >
       {isLive && (
         <span className="relative flex h-1.5 w-1.5">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-70" />
+          {!reduce && (
+            <motion.span
+              className="absolute inline-flex h-full w-full rounded-full bg-accent"
+              animate={{ scale: [1, 1.9, 1], opacity: [0.65, 0, 0.65] }}
+              transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
+            />
+          )}
           <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-accent" />
         </span>
       )}
-      {!showLabel && <span className="h-1.5 w-1.5 rounded-full bg-current" />}
-      {showLabel &&
-        (isLive
-          ? `${match.minute ?? 0}'`
-          : isHalf
-            ? 'Half-time'
-            : match.status === 'finished'
-              ? 'Full-time'
-              : match.time)}
+      {!isLive && !isHalf && showLabel && match.status !== 'finished' && (
+        <span className="h-1 w-1 rounded-full bg-current/70" />
+      )}
+      {showLabel && (
+        <span className="tabular">
+          {isLive ? `${match.minute ?? 0}'` : isHalf ? 'Half-time' : match.status === 'finished' ? 'Full-time' : match.time}
+        </span>
+      )}
     </span>
   )
 }

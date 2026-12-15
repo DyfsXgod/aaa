@@ -1,8 +1,10 @@
 import { ArrowLeftRight, Flag, Goal, Square, Tv, Zap } from 'lucide-react'
+import { motion, useReducedMotion } from 'framer-motion'
 import type { Match, MatchEventType } from '../../types'
 import { useFootballData } from '../../context/FootballDataContext'
 import { cn } from '../../lib/utils'
 import { TeamCrest } from '../ui/TeamCrest'
+import { easeOut } from '../../lib/motion'
 
 const eventMeta: Record<MatchEventType, { icon: typeof Goal; tone: string; label: string }> = {
   goal: { icon: Goal, tone: 'text-accent bg-accent/10 border-accent/20', label: 'Goal' },
@@ -16,6 +18,7 @@ const eventMeta: Record<MatchEventType, { icon: typeof Goal; tone: string; label
 
 export function MatchTimeline({ match, limit }: { match: Match; limit?: number }) {
   const { getTeam } = useFootballData()
+  const reduce = useReducedMotion()
   const events = [...match.events].sort((a, b) => b.minute - a.minute)
   const shown = typeof limit === 'number' ? events.slice(0, limit) : events
 
@@ -29,28 +32,34 @@ export function MatchTimeline({ match, limit }: { match: Match; limit?: number }
 
   return (
     <ol className="relative ml-2 space-y-4 border-l border-white/[0.08] pl-5">
-      {shown.map((event) => {
+      {shown.map((event, index) => {
         const meta = eventMeta[event.type]
         const Icon = meta.icon
         const team = getTeam(event.teamId)
         const fill = event.type === 'yellow' || event.type === 'red'
 
         return (
-          <li key={event.id} className="relative">
+          <motion.li
+            key={event.id}
+            initial={reduce ? false : { opacity: 0, x: -8 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.28, delay: reduce ? 0 : Math.min(index * 0.04, 0.25), ease: easeOut }}
+            className="group relative"
+          >
             <span
               className={cn(
-                'absolute -left-[30px] top-0 grid h-[22px] w-[22px] place-items-center rounded-full border bg-panel',
+                'absolute -left-[30px] top-0 grid h-[22px] w-[22px] place-items-center rounded-full border bg-panel transition-transform duration-200 group-hover:scale-110',
                 meta.tone,
               )}
               title={meta.label}
             >
               <Icon className={cn('h-3 w-3', fill && 'fill-current')} />
             </span>
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start justify-between gap-3 rounded-lg px-1.5 py-0.5 -mx-1.5 transition-colors duration-200 hover:bg-white/[0.02]">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                   <span className="tabular text-[11px] font-extrabold text-accent">{event.minute}'</span>
-                  <span className="text-[13px] font-semibold text-slate-200">{event.player}</span>
+                  <span className="text-[13px] font-semibold text-slate-200 transition-colors duration-200 group-hover:text-white">{event.player}</span>
                   <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-muted">{meta.label}</span>
                 </div>
                 {event.detail && <p className="mt-0.5 text-[11px] leading-relaxed text-muted">{event.detail}</p>}
@@ -60,7 +69,7 @@ export function MatchTimeline({ match, limit }: { match: Match; limit?: number }
                 <TeamCrest team={team} size="xs" />
               </span>
             </div>
-          </li>
+          </motion.li>
         )
       })}
     </ol>

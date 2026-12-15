@@ -1,4 +1,6 @@
+import { motion, useReducedMotion } from 'framer-motion'
 import { cn } from '../../lib/utils'
+import { easeOut } from '../../lib/motion'
 
 interface StatBarProps {
   label: string
@@ -13,22 +15,27 @@ export function StatBar({ label, home, away, suffix = '', decimals = 0, classNam
   const total = home + away || 1
   const homeWidth = (home / total) * 100
   const format = (value: number) => `${value.toFixed(decimals)}${suffix}`
+  const reduce = useReducedMotion()
 
   return (
     <div className={cn('group', className)}>
       <div className="flex items-start justify-between gap-3">
-        <span className="tabular w-9 text-left text-xs font-semibold text-white">{format(home)}</span>
+        <span className="tabular w-9 text-left text-xs font-semibold text-white transition-colors duration-300 group-hover:text-accent">{format(home)}</span>
         <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">{label}</span>
-        <span className="tabular w-9 text-right text-xs font-semibold text-slate-400">{format(away)}</span>
+        <span className="tabular w-9 text-right text-xs font-semibold text-slate-400 transition-colors duration-300 group-hover:text-slate-200">{format(away)}</span>
       </div>
       <div className="mt-2 flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-white/[0.05]">
-        <span
-          className="h-full rounded-full bg-accent transition-all duration-700"
-          style={{ width: `${homeWidth}%` }}
+        <motion.span
+          className="h-full rounded-full bg-accent"
+          initial={reduce ? false : { width: 0 }}
+          animate={{ width: `${homeWidth}%` }}
+          transition={{ duration: 0.7, ease: easeOut }}
         />
-        <span
-          className="h-full rounded-full bg-white/25 transition-all duration-700"
-          style={{ width: `${100 - homeWidth}%` }}
+        <motion.span
+          className="h-full rounded-full bg-white/25"
+          initial={reduce ? false : { width: 0 }}
+          animate={{ width: `${100 - homeWidth}%` }}
+          transition={{ duration: 0.7, ease: easeOut, delay: 0.05 }}
         />
       </div>
     </div>

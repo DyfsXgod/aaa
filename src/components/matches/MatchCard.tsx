@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { ArrowUpRight, Clock3, MapPin } from 'lucide-react'
 import type { League, Match, Team } from '../../types'
 import { useFootballData } from '../../context/FootballDataContext'
+import { cn } from '../../lib/utils'
 import { TeamCrest } from '../ui/TeamCrest'
 import { LeagueBadge } from '../ui/LeagueBadge'
 
@@ -24,13 +25,14 @@ export function MatchCard({
   return (
     <Link
       to={`/matches/${match.id}`}
-      className="card card-hover group flex flex-col overflow-hidden p-4"
+      className="card card-hover group relative flex flex-col overflow-hidden p-4"
       aria-label={`${home.name} vs ${away.name}`}
     >
+      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/0 to-transparent transition-opacity duration-300 group-hover:via-accent/50" />
       <div className="flex items-center justify-between gap-2">
         <LeagueBadge league={league} />
-        <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
-          <Clock3 className="h-3 w-3" />
+        <span className="inline-flex items-center gap-1 rounded-full border border-white/[0.06] bg-white/[0.02] px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted transition-colors duration-300 group-hover:border-accent/15 group-hover:text-slate-300">
+          <Clock3 className="h-3 w-3 text-accent/70" />
           {match.time}
         </span>
       </div>
@@ -39,10 +41,10 @@ export function MatchCard({
         {[home, away].map((team) => (
           <div key={team.id} className="flex items-center justify-between gap-3">
             <span className="flex min-w-0 items-center gap-2.5">
-              <TeamCrest team={team} size="md" />
-              <span className="truncate text-sm font-semibold text-slate-200">{team.name}</span>
+              <TeamCrest team={team} size="md" className="transition-transform duration-300 group-hover:scale-[1.03]" />
+              <span className="truncate text-sm font-semibold text-slate-200 transition-colors duration-300 group-hover:text-white">{team.name}</span>
             </span>
-            <span className="h-px w-5 shrink-0 bg-white/10" />
+            <span className={cn('h-px w-5 shrink-0 bg-white/10 transition-all duration-300 group-hover:w-7 group-hover:bg-accent/40')} />
           </div>
         ))}
       </div>
@@ -52,9 +54,9 @@ export function MatchCard({
           <MapPin className="h-3 w-3 shrink-0" />
           {match.venue}
         </span>
-        <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted transition group-hover:text-accent">
+        <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted transition-colors duration-300 group-hover:text-accent">
           {match.dateLabel}
-          <ArrowUpRight className="h-3 w-3 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+          <ArrowUpRight className="h-3 w-3 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
         </span>
       </div>
     </Link>

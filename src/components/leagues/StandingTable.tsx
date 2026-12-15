@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom'
+import { motion, useReducedMotion } from 'framer-motion'
 import type { StandingRow } from '../../types'
 import { useFootballData } from '../../context/FootballDataContext'
 import { cn } from '../../lib/utils'
 import { TeamCrest } from '../ui/TeamCrest'
 import { FormPills } from '../ui/FormPills'
+import { easeOut } from '../../lib/motion'
 
 export function StandingTable({
   rows,
@@ -17,6 +19,7 @@ export function StandingTable({
   highlightTeamId?: string
 }) {
   const { getTeam } = useFootballData()
+  const reduce = useReducedMotion()
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[520px] border-separate border-spacing-0 text-left">
@@ -34,30 +37,34 @@ export function StandingTable({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => {
+          {rows.map((row, index) => {
             const team = getTeam(row.teamId)
             const gd = row.goalsFor - row.goalsAgainst
+            const leader = row.position <= highlightTop
             return (
-              <tr
+              <motion.tr
                 key={row.teamId}
+                initial={reduce ? false : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.28, delay: reduce ? 0 : Math.min(index * 0.025, 0.35), ease: easeOut }}
                 className={cn(
-                  'group',
+                  'group transition-colors duration-200 hover:[&>td]:bg-white/[0.03]',
                   highlightTeamId === row.teamId && '[&>td]:bg-accent/[0.055]',
                 )}
               >
                 <td className="relative py-1.5 pl-2 pr-1">
                   <span
                     className={cn(
-                      'absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-full',
-                      row.position <= highlightTop ? 'bg-accent' : 'bg-transparent',
+                      'absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-full transition-all duration-300',
+                      leader ? 'bg-accent opacity-100' : 'bg-white/10 opacity-0 group-hover:opacity-100',
                     )}
                   />
                   <span
                     className={cn(
-                      'tabular grid h-5 w-5 place-items-center rounded-md text-[10px] font-bold',
-                      row.position <= highlightTop
+                      'tabular grid h-5 w-5 place-items-center rounded-md text-[10px] font-bold transition-colors duration-200',
+                      leader
                         ? 'bg-accent/10 text-accent'
-                        : 'text-muted group-hover:text-slate-300',
+                        : 'text-muted group-hover:bg-white/[0.04] group-hover:text-slate-300',
                     )}
                   >
                     {row.position}
@@ -65,8 +72,8 @@ export function StandingTable({
                 </td>
                 <td className="px-2 py-1.5">
                   <Link to={`/teams/${team.id}`} className="flex items-center gap-2">
-                    <TeamCrest team={team} size="xs" />
-                    <span className="truncate text-[12px] font-semibold text-slate-200 transition group-hover:text-white">
+                    <TeamCrest team={team} size="xs" className="transition-transform duration-300 group-hover:scale-105" />
+                    <span className="truncate text-[12px] font-semibold text-slate-200 transition-colors duration-200 group-hover:text-white">
                       {team.shortName}
                     </span>
                   </Link>
@@ -90,7 +97,11 @@ export function StandingTable({
                   {gd > 0 ? '+' : ''}
                   {gd}
                 </td>
-                <td className="tabular px-2 py-1.5 text-center text-[12px] font-extrabold text-white">{row.points}</td>
+                <td className="tabular px-2 py-1.5 text-center text-[12px] font-extrabold text-white">
+                  <span className={cn('inline-block transition-transform duration-200 group-hover:scale-[1.04]', leader && 'text-white')}>
+                    {row.points}
+                  </span>
+                </td>
                 {!compact && (
                   <td className="hidden px-2 py-1.5 md:table-cell">
                     <div className="flex justify-center">
@@ -98,7 +109,7 @@ export function StandingTable({
                     </div>
                   </td>
                 )}
-              </tr>
+              </motion.tr>
             )
           })}
         </tbody>

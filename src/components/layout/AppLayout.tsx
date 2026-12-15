@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
 import { Footer } from './Footer'
+import { easeOut } from '../../lib/motion'
 
 export function AppLayout() {
   const [navOpen, setNavOpen] = useState(false)
   const location = useLocation()
+  const reduce = useReducedMotion()
 
   useEffect(() => {
     setNavOpen(false)
@@ -22,13 +24,13 @@ export function AppLayout() {
         <TopBar onOpenNav={() => setNavOpen(true)} />
 
         <main className="mx-auto w-full max-w-[1560px] flex-1 px-4 pb-20 pt-8 sm:px-6 lg:px-8">
-          <AnimatePresence mode="wait">
+          <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={location.pathname}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+              initial={reduce ? false : { opacity: 0, y: 10, filter: 'blur(4px)' }}
+              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+              exit={reduce ? { opacity: 1 } : { opacity: 0, y: -6, filter: 'blur(2px)' }}
+              transition={{ duration: reduce ? 0 : 0.28, ease: easeOut }}
             >
               <Outlet />
             </motion.div>

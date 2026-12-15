@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -52,6 +53,7 @@ export function LeagueDetailPage() {
   const { getLeague, getTeam, matches, standings, teams: allTeams } = useFootballData()
   const league = getLeague(leagueId)
   const [tab, setTab] = useState<Tab>('overview')
+  const reduce = useReducedMotion()
 
   const rows = standings[league.id] ?? []
   const leagueMatches = matches.filter((match) => match.leagueId === league.id)
@@ -156,14 +158,21 @@ export function LeagueDetailPage() {
                 type="button"
                 onClick={() => setTab(item.id)}
                 className={cn(
-                  'inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-[11px] font-semibold transition',
+                  'relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-[11px] font-semibold transition-colors duration-200',
                   active
-                    ? 'bg-accent/10 text-accent ring-1 ring-inset ring-accent/20'
+                    ? 'text-accent'
                     : 'text-muted hover:bg-white/[0.035] hover:text-slate-200',
                 )}
               >
-                <Icon className="h-3.5 w-3.5" />
-                {item.label}
+                {active && (
+                  <motion.span
+                    layoutId="league-tab"
+                    className="absolute inset-0 rounded-lg bg-accent/10 ring-1 ring-inset ring-accent/20"
+                    transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 38 }}
+                  />
+                )}
+                <Icon className="relative h-3.5 w-3.5" />
+                <span className="relative">{item.label}</span>
               </button>
             )
           })}
@@ -177,8 +186,9 @@ export function LeagueDetailPage() {
         </Link>
       </div>
 
+      <AnimatePresence mode="wait" initial={false}>
       {tab === 'overview' && (
-        <FadeIn key="overview">
+        <motion.div key="overview" initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? { opacity: 1 } : { opacity: 0, y: -6 }} transition={{ duration: 0.22 }}>
           <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,0.65fr)]">
             <div className="card overflow-hidden p-4">
               <SectionHeader
@@ -253,11 +263,11 @@ export function LeagueDetailPage() {
               </div>
             </div>
           </div>
-        </FadeIn>
+        </motion.div>
       )}
 
       {tab === 'standings' && (
-        <FadeIn key="standings">
+        <motion.div key="standings" initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? { opacity: 1 } : { opacity: 0, y: -6 }} transition={{ duration: 0.22 }}>
           <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,0.6fr)]">
             <div className="card overflow-hidden">
               <div className="border-b border-white/[0.05] px-4 py-4">
@@ -313,11 +323,11 @@ export function LeagueDetailPage() {
               </div>
             </div>
           </div>
-        </FadeIn>
+        </motion.div>
       )}
 
       {tab === 'fixtures' && (
-        <FadeIn key="fixtures">
+        <motion.div key="fixtures" initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? { opacity: 1 } : { opacity: 0, y: -6 }} transition={{ duration: 0.22 }}>
           {fixtureGroups.length === 0 ? (
             <EmptyState
               icon={CalendarDays}
@@ -355,11 +365,11 @@ export function LeagueDetailPage() {
               ))}
             </div>
           </div>
-        </FadeIn>
+        </motion.div>
       )}
 
       {tab === 'stats' && (
-        <FadeIn key="stats">
+        <motion.div key="stats" initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? { opacity: 1 } : { opacity: 0, y: -6 }} transition={{ duration: 0.22 }}>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {[
               { label: 'Goals scored', value: goals, hint: 'all played matches' },
@@ -409,8 +419,9 @@ export function LeagueDetailPage() {
               </div>
             </div>
           </div>
-        </FadeIn>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ArrowUpRight } from 'lucide-react'
+import { motion, useReducedMotion } from 'framer-motion'
 import type { League, Match, Team } from '../../types'
 import { useFootballData } from '../../context/FootballDataContext'
 import { cn } from '../../lib/utils'
@@ -7,6 +8,7 @@ import { progressForMatch } from '../../lib/utils'
 import { TeamCrest } from '../ui/TeamCrest'
 import { LeagueBadge } from '../ui/LeagueBadge'
 import { LivePill } from '../ui/LivePill'
+import { easeOut } from '../../lib/motion'
 
 export function LiveMatchCard({
   match,
@@ -26,6 +28,8 @@ export function LiveMatchCard({
   const away = awayTeam ?? getTeam(match.awayTeamId)
   const league = leagueProp ?? getLeague(match.leagueId)
   const progress = progressForMatch(match)
+  const reduce = useReducedMotion()
+  const isLive = match.status === 'live' || match.status === 'halftime'
 
   return (
     <Link
@@ -33,9 +37,16 @@ export function LiveMatchCard({
       className={cn(
         'card card-hover group relative flex flex-col overflow-hidden p-4',
         featured && 'ring-1 ring-accent/15',
+        isLive && 'hover:shadow-[0_18px_44px_-28px_rgba(61,220,132,0.35)]',
       )}
       aria-label={`${home.name} vs ${away.name} live`}
     >
+      {isLive && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-accent/60 to-transparent opacity-80"
+        />
+      )}
 
       <div className="relative flex items-center justify-between gap-2">
         <LeagueBadge league={league} />
@@ -49,22 +60,28 @@ export function LiveMatchCard({
         ].map(({ team, score, leading }) => (
           <div key={team.id} className="flex items-center justify-between gap-3">
             <span className="flex min-w-0 items-center gap-2.5">
-              <TeamCrest team={team} size="md" />
+              <TeamCrest team={team} size="md" className="transition-transform duration-300 group-hover:scale-[1.03]" />
               <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold text-slate-200">{team.shortName}</span>
+                <span className="block truncate text-sm font-semibold text-slate-200 transition-colors duration-300 group-hover:text-white">
+                  {team.shortName}
+                </span>
                 <span className="block text-[9px] font-semibold uppercase tracking-[0.14em] text-muted">
                   {team.code}
                 </span>
               </span>
             </span>
-            <span
+            <motion.span
+              key={`${team.id}-${score}`}
+              initial={reduce ? false : { opacity: 0.6, y: -6, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.28, ease: easeOut }}
               className={cn(
-                'tabular font-display text-[26px] font-extrabold leading-none tracking-tight',
-                leading ? 'text-white' : 'text-slate-400',
+                'tabular font-display text-[26px] font-extrabold leading-none tracking-tight transition-colors duration-300',
+                leading ? 'text-white group-hover:text-accent' : 'text-slate-400 group-hover:text-slate-200',
               )}
             >
               {score}
-            </span>
+            </motion.span>
           </div>
         ))}
       </div>
@@ -74,18 +91,20 @@ export function LiveMatchCard({
           <span>
             {match.stats.shots[0]} - {match.stats.shots[1]} shots
           </span>
-          <span className="flex items-center gap-1 text-accent opacity-0 transition group-hover:opacity-100">
+          <span className="flex items-center gap-1 text-accent opacity-0 transition duration-300 group-hover:opacity-100">
             Match centre
-            <ArrowUpRight className="h-3 w-3" />
+            <ArrowUpRight className="h-3 w-3 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
           </span>
           <span>
             xG {match.stats.xG[0].toFixed(1)} - {match.stats.xG[1].toFixed(1)}
           </span>
         </div>
         <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/[0.06]">
-          <span
-            className="block h-full rounded-full bg-gradient-to-r from-accentDim via-accent to-accentStrong transition-all duration-700"
-            style={{ width: `${progress}%` }}
+          <motion.span
+            className="block h-full rounded-full bg-gradient-to-r from-accentDim via-accent to-accentStrong"
+            initial={reduce ? false : { width: 0 }}
+            animate={{ width: `${progress}%` }}
+            transition={{ duration: 0.8, ease: easeOut }}
           />
         </div>
       </div>
