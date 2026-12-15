@@ -5,6 +5,7 @@ import { useFootballData } from '../context/FootballDataContext'
 import { PageHeader } from '../components/ui/PageHeader'
 import { FilterChips } from '../components/ui/FilterChips'
 import { FadeIn } from '../components/ui/FadeIn'
+import { Reveal, StaggerGroup, StaggerItem } from '../components/ui/Reveal'
 import { TeamCard } from '../components/teams/TeamCard'
 import { EmptyState } from '../components/ui/EmptyState'
 

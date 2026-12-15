@@ -10,7 +10,7 @@ export const fadeUp = {
   }),
 }
 
-export const stagger = (delay = 0.04, base = 0) => ({
+export const stagger = (delay = 0.05, base = 0) => ({
   hidden: {},
   show: {
     transition: { staggerChildren: delay, delayChildren: base },
@@ -23,3 +23,22 @@ export const cardHover = {
 }
 
 export const tap = { scale: 0.985 }
+
+export const revealViewport = { once: true, margin: '-40px' as const }
+
+export const revealItem = {
+  hidden: { opacity: 0, y: 18, filter: 'blur(6px)' },
+  show: {
+    opacity: 1,
+    y: 0,
+    filter: 'blur(0px)',
+    transition: { duration: 0.5, ease: easeOut },
+  },
+}
+
+export const pageTransition = {
+  initial: { opacity: 0, y: 14, scale: 0.992, filter: 'blur(6px)' },
+  animate: { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' },
+  exit: { opacity: 0, y: -8, scale: 0.998, filter: 'blur(3px)' },
+}
+

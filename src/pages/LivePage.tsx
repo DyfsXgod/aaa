@@ -19,6 +19,7 @@ import { StatTile } from '../components/ui/StatTile'
 import { StatBar } from '../components/ui/StatBar'
 import { FilterChips } from '../components/ui/FilterChips'
 import { FadeIn } from '../components/ui/FadeIn'
+import { Reveal, StaggerGroup, StaggerItem } from '../components/ui/Reveal'
 import { SectionHeader } from '../components/ui/SectionHeader'
 import { LeagueBadge } from '../components/ui/LeagueBadge'
 import { TeamCrest } from '../components/ui/TeamCrest'
@@ -78,14 +79,14 @@ export function LivePage() {
         }
       />
 
-      <FadeIn>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <StatTile label="Matches live" value={liveMatches.length} hint="across Europe" icon={Radio} tone="accent" />
-          <StatTile label="Goals in play" value={liveGoals} hint="and counting" icon={Goal} tone="accent" />
-          <StatTile label="Combined xG" value={liveXG.toFixed(1)} hint="expected goals" icon={Target} tone="blue" />
-          <StatTile label="Red cards" value={redCards} hint="this evening" icon={Square} tone="rose" />
-        </div>
-      </FadeIn>
+      <Reveal>
+        <StaggerGroup className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" stagger={0.06}>
+          <StaggerItem><StatTile label="Matches live" value={liveMatches.length} hint="across Europe" icon={Radio} tone="accent" /></StaggerItem>
+          <StaggerItem><StatTile label="Goals in play" value={liveGoals} hint="and counting" icon={Goal} tone="accent" /></StaggerItem>
+          <StaggerItem><StatTile label="Combined xG" value={liveXG.toFixed(1)} hint="expected goals" icon={Target} tone="blue" /></StaggerItem>
+          <StaggerItem><StatTile label="Red cards" value={redCards} hint="this evening" icon={Square} tone="rose" /></StaggerItem>
+        </StaggerGroup>
+      </Reveal>
 
       <FadeIn delay={0.05}>
         <div className="flex flex-col gap-3 border-b border-white/[0.05] pb-4 sm:flex-row sm:items-center sm:justify-between">
@@ -97,13 +98,15 @@ export function LivePage() {
         </div>
       </FadeIn>
 
-      <FadeIn delay={0.08}>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <Reveal delay={0.08}>
+        <StaggerGroup className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" stagger={0.05}>
           {filtered.map((match) => (
-            <LiveMatchCard key={match.id} match={match} featured={match.id === spotlight?.id} />
+            <StaggerItem key={match.id}>
+              <LiveMatchCard match={match} featured={match.id === spotlight?.id} />
+            </StaggerItem>
           ))}
-        </div>
-      </FadeIn>
+        </StaggerGroup>
+      </Reveal>
 
       {spotlight && (
         <FadeIn delay={0.12}>

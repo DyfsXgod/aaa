@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { motion, useReducedMotion } from 'framer-motion'
 import {
   ArrowUpRight,
   BarChart3,
@@ -21,6 +22,7 @@ import {
 import { goalsByMatchday } from '../data/analytics'
 import { chartTooltipStyle } from '../lib/chart'
 import { FadeIn } from '../components/ui/FadeIn'
+import { Reveal, StaggerGroup, StaggerItem } from '../components/ui/Reveal'
 import { SectionHeader } from '../components/ui/SectionHeader'
 import { TeamCrest } from '../components/ui/TeamCrest'
 import { LeagueBadge } from '../components/ui/LeagueBadge'
@@ -31,6 +33,7 @@ import { MatchRow } from '../components/matches/MatchRow'
 import { MatchCard } from '../components/matches/MatchCard'
 import { ScorerRow } from '../components/players/ScorerRow'
 import { useFootballData } from '../context/FootballDataContext'
+import { easeOut } from '../lib/motion'
 
 function Hero() {
   const { liveMatches, todayMatches, leagues, players, getTeam, getLeague } = useFootballData()
@@ -105,8 +108,13 @@ function Hero() {
           </div>
         </div>
 
-        <div className="relative mx-auto w-full max-w-md lg:mx-0 lg:justify-self-end">
-          <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-panelAlt p-4 shadow-card sm:p-5">
+        <motion.div
+          className="relative mx-auto w-full max-w-md lg:mx-0 lg:justify-self-end"
+          initial={{ opacity: 0, y: 20, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.6, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-panelAlt p-4 shadow-card transition-shadow duration-500 hover:shadow-[0_24px_60px_-30px_rgba(61,220,132,0.35)] sm:p-5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-muted">Featured match</span>
               <LivePill match={featured} />
@@ -115,7 +123,7 @@ function Hero() {
             <div className="mt-3 flex items-center justify-between gap-2">
               <LeagueBadge league={league} />
               <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted">
-                {featured.time} · {featured.dateLabel}
+                {featured.time} ? {featured.dateLabel}
               </span>
             </div>
 
@@ -126,9 +134,9 @@ function Hero() {
               </Link>
               <div className="flex flex-col items-center">
                 <div className="tabular flex items-center gap-2 font-display text-[34px] font-extrabold leading-none tracking-tighter text-white">
-                  <span>{featured.homeScore}</span>
+                  <motion.span key={`fh-${featured.homeScore}`} initial={{ y: -8, opacity: 0.5, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}>{featured.homeScore}</motion.span>
                   <span className="text-lg text-muted/60">:</span>
-                  <span>{featured.awayScore}</span>
+                  <motion.span key={`fa-${featured.awayScore}`} initial={{ y: -8, opacity: 0.5, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}>{featured.awayScore}</motion.span>
                 </div>
                 <span className="mt-1.5 text-[9px] font-bold uppercase tracking-[0.14em] text-accent">
                   {featured.minute ?? 0}'
@@ -149,7 +157,7 @@ function Hero() {
                 <div key={item.label} className="text-center">
                   <div className="text-[8px] font-bold uppercase tracking-[0.14em] text-muted">{item.label}</div>
                   <div className="tabular mt-1 text-[11px] font-bold text-slate-200">
-                    {item.home} <span className="text-muted/50">·</span> {item.away}
+                    {item.home} <span className="text-muted/50">?</span> {item.away}
                   </div>
                 </div>
               ))}
@@ -157,13 +165,13 @@ function Hero() {
 
             <Link
               to={`/matches/${featured.id}`}
-              className="mt-4 flex items-center justify-center gap-1.5 rounded-xl bg-accent py-2.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ink transition hover:bg-accentStrong"
+              className="mt-4 flex items-center justify-center gap-1.5 rounded-xl bg-accent py-2.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ink transition hover:bg-accentStrong active:scale-[0.99]"
             >
               Open match centre
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
-        </div>
+        </motion.div>
       </div>
     </section>
   )
@@ -328,7 +336,7 @@ export function HomePage() {
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-8">
-          <FadeIn delay={0.08}>
+          <Reveal delay={0.04}>
             <div className="card overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.05] px-4 py-4 sm:px-5">
                 <div className="flex items-center gap-3">
@@ -350,10 +358,11 @@ export function HomePage() {
               </div>
 
               <div className="divide-y divide-white/[0.04] px-2 py-2">
-                {groupedToday.map(([leagueId, leagueMatches]) => {
+                {groupedToday.map(([leagueId, leagueMatches], groupIndex) => {
                   const league = getLeague(leagueId)
                   return (
-                    <div key={leagueId} className="py-2">
+                    <Reveal key={leagueId} delay={Math.min(groupIndex * 0.04, 0.2)} y={10} blur={3}>
+                    <div className="py-2">
                       <div className="flex items-center justify-between px-2 pb-1.5">
                         <LeagueBadge league={league} />
                         <span className="text-[9px] font-semibold uppercase tracking-[0.14em] text-muted">
@@ -372,33 +381,35 @@ export function HomePage() {
                         ))}
                       </div>
                     </div>
+                    </Reveal>
                   )
                 })}
               </div>
             </div>
-          </FadeIn>
+          </Reveal>
 
-          <FadeIn delay={0.1}>
+          <Reveal delay={0.06}>
             <SectionHeader
               icon={CalendarDays}
               title="Upcoming matches"
               subtitle="The next kick-offs on the calendar"
               action={{ label: 'View schedule', to: '/matches' }}
             />
-            <div className="grid gap-3 md:grid-cols-3">
+            <StaggerGroup className="grid gap-3 md:grid-cols-3" stagger={0.07}>
               {upcomingMatches.slice(0, 3).map((match) => (
-                <MatchCard
-                  key={match.id}
-                  match={match}
-                  homeTeam={getTeam(match.homeTeamId)}
-                  awayTeam={getTeam(match.awayTeamId)}
-                  league={getLeague(match.leagueId)}
-                />
+                <StaggerItem key={match.id}>
+                  <MatchCard
+                    match={match}
+                    homeTeam={getTeam(match.homeTeamId)}
+                    awayTeam={getTeam(match.awayTeamId)}
+                    league={getLeague(match.leagueId)}
+                  />
+                </StaggerItem>
               ))}
-            </div>
-          </FadeIn>
+            </StaggerGroup>
+          </Reveal>
 
-          <FadeIn delay={0.12}>
+          <Reveal delay={0.08}>
             <div className="card overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.05] px-4 py-4 sm:px-5">
                 <div className="flex items-center gap-3">
@@ -431,20 +442,14 @@ export function HomePage() {
                 ))}
               </div>
             </div>
-          </FadeIn>
+          </Reveal>
         </div>
 
         <aside className="space-y-4">
-          <FadeIn delay={0.1}>
-            <PopularLeaguesPanel />
-          </FadeIn>
-          <FadeIn delay={0.14}>
-            <GoldenBootPanel />
-          </FadeIn>
-          <FadeIn delay={0.18}>
-            <WeekendPulsePanel />
-          </FadeIn>
-          <FadeIn delay={0.22}>
+          <Reveal delay={0.08}><PopularLeaguesPanel /></Reveal>
+          <Reveal delay={0.12}><GoldenBootPanel /></Reveal>
+          <Reveal delay={0.16}><WeekendPulsePanel /></Reveal>
+          <Reveal delay={0.2}>
             <div className="card relative overflow-hidden p-4">
 
               <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-amber">
@@ -464,27 +469,28 @@ export function HomePage() {
                 <ArrowUpRight className="h-3 w-3" />
               </Link>
             </div>
-          </FadeIn>
+          </Reveal>
         </aside>
       </div>
 
-      <FadeIn delay={0.1}>
+      <Reveal delay={0.08}>
         <SectionHeader
           icon={Star}
           title="League spotlights"
           subtitle="Jump into the competitions shaping the season"
           action={{ label: 'All leagues', to: '/leagues' }}
         />
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <StaggerGroup className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" stagger={0.06}>
           {leagues.map((league) => (
-            <LeagueCard
-              key={league.id}
-              league={league}
-              teamCount={teams.filter((team) => team.leagueId === league.id).length}
-            />
+            <StaggerItem key={league.id}>
+              <LeagueCard
+                league={league}
+                teamCount={teams.filter((team) => team.leagueId === league.id).length}
+              />
+            </StaggerItem>
           ))}
-        </div>
-      </FadeIn>
+        </StaggerGroup>
+      </Reveal>
     </div>
   )
 }

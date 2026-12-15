@@ -4,15 +4,17 @@ import type { Team } from '../../types'
 import { useFootballData } from '../../context/FootballDataContext'
 import { TeamCrest } from '../ui/TeamCrest'
 import { FormPills } from '../ui/FormPills'
+import { TiltCard } from '../ui/TiltCard'
 
 export function TeamCard({ team }: { team: Team }) {
   const { getLeague } = useFootballData()
   const league = getLeague(team.leagueId)
 
   return (
+    <TiltCard className="h-full" intensity={5}>
     <Link
       to={`/teams/${team.id}`}
-      className="card card-hover group relative flex flex-col overflow-hidden p-4"
+      className="card card-hover group relative flex h-full flex-col overflow-hidden p-4"
     >
       <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/0 to-transparent transition-all duration-300 group-hover:via-accent/45" />
       <div className="flex items-start justify-between gap-3">
@@ -46,5 +48,6 @@ export function TeamCard({ team }: { team: Team }) {
         {team.stadium}
       </p>
     </Link>
+    </TiltCard>
   )
 }

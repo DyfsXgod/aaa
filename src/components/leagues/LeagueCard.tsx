@@ -2,15 +2,17 @@ import { Link } from 'react-router-dom'
 import { ArrowUpRight, Trophy } from 'lucide-react'
 import type { League } from '../../types'
 import { useFootballData } from '../../context/FootballDataContext'
+import { TiltCard } from '../ui/TiltCard'
 
 export function LeagueCard({ league, teamCount }: { league: League; teamCount?: number }) {
   const { teams } = useFootballData()
   const count = teamCount ?? teams.filter((team) => team.leagueId === league.id).length
 
   return (
+    <TiltCard className="h-full" intensity={4}>
     <Link
       to={`/leagues/${league.id}`}
-      className="card card-hover group relative flex min-h-[178px] flex-col overflow-hidden p-5"
+      className="card card-hover group relative flex min-h-[178px] h-full flex-col overflow-hidden p-5"
     >
       <span aria-hidden="true" className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full opacity-0 blur-2xl transition-opacity duration-500 group-hover:opacity-100" style={{ background: `${league.accent}33` }} />
       <div className="relative flex items-start justify-between">
@@ -44,5 +46,6 @@ export function LeagueCard({ league, teamCount }: { league: League; teamCount?: 
         </span>
       </div>
     </Link>
+    </TiltCard>
   )
 }

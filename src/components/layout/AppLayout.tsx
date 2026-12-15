@@ -27,10 +27,11 @@ export function AppLayout() {
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={location.pathname}
-              initial={reduce ? false : { opacity: 0, y: 10, filter: 'blur(4px)' }}
-              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-              exit={reduce ? { opacity: 1 } : { opacity: 0, y: -6, filter: 'blur(2px)' }}
-              transition={{ duration: reduce ? 0 : 0.28, ease: easeOut }}
+              initial={reduce ? false : { opacity: 0, y: 18, scale: 0.992, filter: 'blur(8px)' }}
+              animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+              exit={reduce ? { opacity: 1 } : { opacity: 0, y: -10, scale: 0.998, filter: 'blur(4px)' }}
+              transition={{ duration: reduce ? 0 : 0.36, ease: easeOut }}
+              style={{ willChange: reduce ? undefined : 'transform, opacity, filter' }}
             >
               <Outlet />
             </motion.div>

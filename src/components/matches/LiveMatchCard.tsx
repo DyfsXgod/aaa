@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ArrowUpRight } from 'lucide-react'
 import { motion, useReducedMotion } from 'framer-motion'
+import { useEffect, useRef, useState } from 'react'
 import type { League, Match, Team } from '../../types'
 import { useFootballData } from '../../context/FootballDataContext'
 import { cn } from '../../lib/utils'
@@ -30,14 +31,26 @@ export function LiveMatchCard({
   const progress = progressForMatch(match)
   const reduce = useReducedMotion()
   const isLive = match.status === 'live' || match.status === 'halftime'
+  const [flash, setFlash] = useState(false)
+  const prevScore = useRef(`${match.homeScore}-${match.awayScore}`)
+  useEffect(() => {
+    const next = `${match.homeScore}-${match.awayScore}`
+    if (prevScore.current !== next) {
+      prevScore.current = next
+      setFlash(true)
+      const t = window.setTimeout(() => setFlash(false), 900)
+      return () => window.clearTimeout(t)
+    }
+  }, [match.homeScore, match.awayScore])
 
   return (
     <Link
       to={`/matches/${match.id}`}
       className={cn(
-        'card card-hover group relative flex flex-col overflow-hidden p-4',
+        'card card-hover group relative flex flex-col overflow-hidden p-4 transition-shadow duration-500',
         featured && 'ring-1 ring-accent/15',
         isLive && 'hover:shadow-[0_18px_44px_-28px_rgba(61,220,132,0.35)]',
+        flash && !reduce && 'animate-[goal-flash_0.9s_ease-out]',
       )}
       aria-label={`${home.name} vs ${away.name} live`}
     >

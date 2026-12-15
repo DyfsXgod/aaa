@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { MapPin, Star } from 'lucide-react'
 import { motion, useReducedMotion } from 'framer-motion'
+import { useEffect, useRef, useState } from 'react'
 import type { League, Match, Team } from '../../types'
 import { useFootballData } from '../../context/FootballDataContext'
 import { cn } from '../../lib/utils'
@@ -32,9 +33,20 @@ export function MatchRow({
   const homeLeads = match.homeScore > match.awayScore
   const awayLeads = match.awayScore > match.homeScore
   const reduce = useReducedMotion()
+  const [flash, setFlash] = useState(false)
+  const prevScore = useRef(`${match.homeScore}-${match.awayScore}`)
+  useEffect(() => {
+    const next = `${match.homeScore}-${match.awayScore}`
+    if (prevScore.current !== next) {
+      prevScore.current = next
+      setFlash(true)
+      const t = window.setTimeout(() => setFlash(false), 850)
+      return () => window.clearTimeout(t)
+    }
+  }, [match.homeScore, match.awayScore])
 
   return (
-    <div className="group relative flex items-center gap-2 rounded-xl px-2 py-2 transition-all duration-300 hover:bg-white/[0.04] hover:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.04)] sm:gap-3 sm:px-3">
+    <div className={cn('group relative flex items-center gap-2 rounded-xl px-2 py-2 transition-all duration-300 hover:bg-white/[0.04] hover:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.04)] sm:gap-3 sm:px-3', flash && !reduce && 'animate-[goal-flash_0.85s_ease-out]')}>
       <div className="flex w-12 shrink-0 flex-col items-center gap-1">
         {live ? (
           <LivePill match={match} />
@@ -108,7 +120,9 @@ export function MatchRow({
             : 'text-muted/50 opacity-0 hover:bg-white/5 hover:text-amber group-hover:opacity-100 focus-visible:opacity-100',
         )}
       >
-        <Star className={cn('h-3.5 w-3.5 transition-transform duration-200', favorite && 'scale-110 fill-current')} />
+        <motion.span animate={favorite && !reduce ? { scale: [1, 1.35, 1] } : { scale: 1 }} transition={{ duration: 0.28 }}>
+          <Star className={cn('h-3.5 w-3.5 transition-transform duration-200', favorite && 'fill-current')} />
+        </motion.span>
       </button>
     </div>
   )
