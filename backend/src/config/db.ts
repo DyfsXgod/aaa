@@ -1,23 +1,31 @@
-﻿import { Pool } from "pg";
+﻿
+import { Pool } from "pg";
 import { config } from "./env";
 
 type PgSslConfig = false | { rejectUnauthorized: false };
 
-const sslConfig: PgSslConfig = config.dbSsl ? { rejectUnauthorized: false } : false;
+const sslConfig: PgSslConfig = config.dbSsl
+  ? { rejectUnauthorized: false }
+  : false;
 
+// The backend connects directly with the PostgreSQL role from DATABASE_URL.
+// RLS policies on profiles/user_favorites only apply to non-owner roles
+// without BYPASSRLS (e.g. anon/authenticated through Supabase PostgREST);
+// privileged server roles (postgres, BYPASSRLS) bypass RLS, so application
+// queries must always scope rows by the verified JWT user id.
 export const pool = new Pool({
   connectionString: config.databaseUrl,
   ssl: sslConfig,
-  max: 1,
-  idleTimeoutMillis: 30_000,
-  connectionTimeoutMillis: 5_000,
+  max: 5,
+  min: 0,
+  idleTimeoutMillis: 15_000,
+  connectionTimeoutMillis: 10_000,
   keepAlive: true,
-  keepAliveInitialDelayMillis: 10_000,
+  keepAliveInitialDelayMillis: 5_000,
 });
 
 pool.on("error", (error: Error) => {
-  // Prevents unhandled pool errors from crashing the process unexpectedly.
-  console.error("[db] Unexpected idle client error", error);
+  console.error("[db] Unexpected idle client error:", error.message);
 });
 
 export async function checkDatabaseConnection(): Promise<void> {

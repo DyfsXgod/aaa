@@ -5,7 +5,9 @@ import { MotionConfig } from 'framer-motion'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/manrope'
 import './index.css'
+import './i18n'
 import App from './App'
+import { AuthProvider } from './context/AuthContext'
 import { FavoritesProvider } from './context/FavoritesContext'
 import { FootballDataProvider } from './context/FootballDataContext'
 
@@ -14,9 +16,11 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
       <MotionConfig reducedMotion="user">
         <FootballDataProvider>
-          <FavoritesProvider>
-            <App />
-          </FavoritesProvider>
+          <AuthProvider>
+            <FavoritesProvider>
+              <App />
+            </FavoritesProvider>
+          </AuthProvider>
         </FootballDataProvider>
       </MotionConfig>
     </BrowserRouter>

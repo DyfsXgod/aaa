@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "footly-backend",
   "private": true,
   "version": "0.1.0",
@@ -9,6 +9,9 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/src/server.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "tsx --test tests/*.test.ts",
+    "test:auth": "tsx --test tests/auth.test.ts",
+    "test:jwks:live": "tsx --test tests/auth-jwks.integration.test.ts",
     "db:migrate": "tsx database/migrate.ts",
     "db:seed": "tsx database/seed.ts",
     "db:test-direct": "tsx database/test-direct-connection.ts",
@@ -20,11 +23,13 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.3",
     "pg": "^8.13.1"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",
     "@types/express": "^5.0.0",
+    "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^22.10.2",
     "@types/pg": "^8.11.10",
     "tsx": "^4.19.2",

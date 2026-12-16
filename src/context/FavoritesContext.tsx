@@ -1,74 +1,116 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-
-interface FavoritesState {
-  teamIds: string[]
-  matchIds: string[]
-}
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react'
+import { useAuth } from './AuthContext'
+import {
+  addFavorite,
+  fetchFavorites,
+  mergeFavorites,
+  removeFavorite,
+  replaceFavorites,
+} from '../api/me'
+import {
+  FavoritesController,
+  type FavoritesApi,
+  type FavoritesState,
+  type KeyValueStorage,
+} from './favoritesController'
 
 interface FavoritesContextValue extends FavoritesState {
   favoriteCount: number
-  isTeamFavorite: (teamId: string) => boolean
-  isMatchFavorite: (matchId: string) => boolean
-  toggleTeam: (teamId: string) => void
-  toggleMatch: (matchId: string) => void
+  isTeamFavorite: (id: string) => boolean
+  isMatchFavorite: (id: string) => boolean
+  isPlayerFavorite: (id: string) => boolean
+  isLeagueFavorite: (id: string) => boolean
+  toggleTeam: (id: string) => void
+  toggleMatch: (id: string) => void
+  togglePlayer: (id: string) => void
+  toggleLeague: (id: string) => void
   clearAll: () => void
-}
-
-const STORAGE_KEY = 'footly.favorites.v1'
-
-const initialState: FavoritesState = {
-  teamIds: ['arsenal', 'real-madrid', 'psg'],
-  matchIds: ['m-live-1', 'm-live-4'],
 }
 
 const FavoritesContext = createContext<FavoritesContextValue | null>(null)
 
-function readStoredFavorites(): FavoritesState {
+function getBrowserStorage(): KeyValueStorage | null {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (!raw) return initialState
-    const parsed = JSON.parse(raw) as Partial<FavoritesState>
-    return {
-      teamIds: Array.isArray(parsed.teamIds) ? parsed.teamIds : initialState.teamIds,
-      matchIds: Array.isArray(parsed.matchIds) ? parsed.matchIds : initialState.matchIds,
-    }
+    return window.localStorage
   } catch {
-    return initialState
+    return null
   }
 }
 
+function createDefaultController(): FavoritesController {
+  const api: FavoritesApi = {
+    fetchFavorites,
+    mergeFavorites,
+    addFavorite,
+    removeFavorite,
+    replaceFavorites,
+  }
+  return new FavoritesController({ api, storage: getBrowserStorage() })
+}
+
 export function FavoritesProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<FavoritesState>(readStoredFavorites)
+  const { user } = useAuth()
+  const identityKey = user?.id ?? null
+
+  const controllerRef = useRef<FavoritesController | null>(null)
+  if (controllerRef.current === null) controllerRef.current = createDefaultController()
+  const controller = controllerRef.current
+
+  const subscribe = useCallback((listener: () => void) => controller.subscribe(listener), [controller])
+  const getSnapshot = useCallback(() => controller.getSnapshot(), [controller])
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot)
+
+  // Immediately render the incoming identity's own state (cache/guest) instead
+  // of the previous account's snapshot; the layout effect activates it and
+  // starts the server sync before the browser paints.
+  const activeState =
+    snapshot.identity === identityKey ? snapshot.state : controller.previewState(identityKey)
+
+  useLayoutEffect(() => {
+    controller.setIdentity(identityKey)
+  }, [controller, identityKey])
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
-    } catch {
-      // Demo-only persistence; ignore unavailable storage.
+    if (!identityKey) return
+    const refresh = () => {
+      if (document.visibilityState === 'hidden') return
+      controller.refreshFromServer()
     }
-  }, [state])
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [controller, identityKey])
 
   const value = useMemo<FavoritesContextValue>(() => {
-    const toggle = (key: keyof FavoritesState, id: string) => {
-      setState((current) => {
-        const exists = current[key].includes(id)
-        return {
-          ...current,
-          [key]: exists ? current[key].filter((item) => item !== id) : [...current[key], id],
-        }
-      })
-    }
-
+    const state = activeState
     return {
       ...state,
-      favoriteCount: state.teamIds.length + state.matchIds.length,
-      isTeamFavorite: (teamId) => state.teamIds.includes(teamId),
-      isMatchFavorite: (matchId) => state.matchIds.includes(matchId),
-      toggleTeam: (teamId) => toggle('teamIds', teamId),
-      toggleMatch: (matchId) => toggle('matchIds', matchId),
-      clearAll: () => setState({ teamIds: [], matchIds: [] }),
+      favoriteCount:
+        state.teamIds.length + state.matchIds.length + state.playerIds.length + state.leagueIds.length,
+      isTeamFavorite: (id) => state.teamIds.includes(id),
+      isMatchFavorite: (id) => state.matchIds.includes(id),
+      isPlayerFavorite: (id) => state.playerIds.includes(id),
+      isLeagueFavorite: (id) => state.leagueIds.includes(id),
+      toggleTeam: (id) => controller.toggle('team', id),
+      toggleMatch: (id) => controller.toggle('match', id),
+      togglePlayer: (id) => controller.toggle('player', id),
+      toggleLeague: (id) => controller.toggle('league', id),
+      clearAll: () => controller.clearAll(),
     }
-  }, [state])
+  }, [activeState, controller])
 
   return <FavoritesContext.Provider value={value}>{children}</FavoritesContext.Provider>
 }

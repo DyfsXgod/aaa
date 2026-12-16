@@ -13,10 +13,15 @@ import { PlayerDetailPage } from './pages/PlayerDetailPage'
 import { AnalyticsPage } from './pages/AnalyticsPage'
 import { FavoritesPage } from './pages/FavoritesPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { AuthPage } from './pages/AuthPage'
+import { AccountPage } from './pages/AccountPage'
 
 export default function App() {
   return (
     <Routes>
+      <Route path="login" element={<AuthPage mode="signin" />} />
+      <Route path="signup" element={<AuthPage mode="signup" />} />
+      <Route path="account/reset" element={<AuthPage mode="reset" />} />
       <Route element={<AppLayout />}>
         <Route index element={<HomePage />} />
         <Route path="live" element={<LivePage />} />
@@ -30,6 +35,7 @@ export default function App() {
         <Route path="players/:playerId" element={<PlayerDetailPage />} />
         <Route path="analytics" element={<AnalyticsPage />} />
         <Route path="favorites" element={<FavoritesPage />} />
+        <Route path="account" element={<AccountPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

@@ -1,21 +1,27 @@
+import { useEffect, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { motion } from 'framer-motion'
 import {
   BarChart3,
   CalendarDays,
   ChevronRight,
   Home,
+  LogIn,
   Radio,
   Star,
   Trophy,
+  UserPlus,
   UserRound,
   Users,
   X,
   type LucideIcon,
 } from 'lucide-react'
 import { cn } from '../../lib/utils'
+import { useAuth } from '../../context/AuthContext'
 import { useFootballData } from '../../context/FootballDataContext'
 import { useFavorites } from '../../context/FavoritesContext'
+import { fetchProfile } from '../../api/me'
 import { Logo } from '../ui/Logo'
 import { TeamCrest } from '../ui/TeamCrest'
 
@@ -28,16 +34,17 @@ interface NavItem {
 }
 
 const primaryNav: NavItem[] = [
-  { label: 'Home', to: '/', icon: Home, end: true },
-  { label: 'Live', to: '/live', icon: Radio },
-  { label: 'Matches', to: '/matches', icon: CalendarDays },
-  { label: 'Leagues', to: '/leagues', icon: Trophy },
-  { label: 'Teams', to: '/teams', icon: Users },
-  { label: 'Players', to: '/players', icon: UserRound },
-  { label: 'Analytics', to: '/analytics', icon: BarChart3 },
+  { label: 'nav.home', to: '/', icon: Home, end: true },
+  { label: 'nav.live', to: '/live', icon: Radio },
+  { label: 'nav.matches', to: '/matches', icon: CalendarDays },
+  { label: 'nav.leagues', to: '/leagues', icon: Trophy },
+  { label: 'nav.teams', to: '/teams', icon: Users },
+  { label: 'nav.players', to: '/players', icon: UserRound },
+  { label: 'nav.analytics', to: '/analytics', icon: BarChart3 },
 ]
 
 function NavRow({ item, onNavigate }: { item: NavItem; onNavigate: () => void }) {
+  const { t } = useTranslation()
   const Icon = item.icon
   return (
     <NavLink
@@ -63,7 +70,7 @@ function NavRow({ item, onNavigate }: { item: NavItem; onNavigate: () => void })
             />
           )}
           <Icon className={cn('h-[17px] w-[17px] shrink-0', isActive ? 'text-accent' : 'text-muted')} />
-          <span className="flex-1">{item.label}</span>
+          <span className="flex-1">{t(item.label)}</span>
           {item.badge !== undefined && (
             <span
               className={cn(
@@ -81,18 +88,45 @@ function NavRow({ item, onNavigate }: { item: NavItem; onNavigate: () => void })
 }
 
 export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useTranslation()
+  const { user } = useAuth()
   const { getTeam, liveMatches } = useFootballData()
   const { teamIds, favoriteCount } = useFavorites()
+  const [profileName, setProfileName] = useState('')
+  const [profileAvatar, setProfileAvatar] = useState('')
   const followed = teamIds.slice(0, 4).map(getTeam)
   const navItems = primaryNav.map((item) =>
     item.to === '/live' ? { ...item, badge: liveMatches.length } : item,
   )
 
+  useEffect(() => {
+    let active = true
+    setProfileName('')
+    setProfileAvatar('')
+    if (!user) return () => { active = false }
+
+    void fetchProfile()
+      .then((profile) => {
+        if (!active) return
+        setProfileName(profile.username ?? '')
+        setProfileAvatar(profile.avatarUrl ?? '')
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [user?.id])
+
+  const metadataName = (user?.user_metadata?.full_name as string | undefined)?.trim()
+  const displayName = user
+    ? profileName.trim() || metadataName || user.email?.split('@')[0] || t('profile.user')
+    : ''
+  const initials = displayName.charAt(0).toUpperCase() || 'U'
+  const avatarIsUrl = /^https?:\/\//i.test(profileAvatar.trim())
+
   return (
     <>
       <button
         type="button"
-        aria-label="Close navigation"
+        aria-label={t('nav.closeNav')}
         onClick={onClose}
         className={cn(
           'fixed inset-0 z-40 bg-black/65 backdrop-blur-sm transition-opacity duration-300 lg:hidden',
@@ -112,14 +146,14 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
             type="button"
             onClick={onClose}
             className="grid h-8 w-8 place-items-center rounded-lg text-muted transition hover:bg-white/5 hover:text-white lg:hidden"
-            aria-label="Close menu"
+            aria-label={t('nav.closeMenu')}
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="no-scrollbar flex-1 overflow-y-auto px-3 py-5">
-          <p className="px-3 pb-2 text-[9px] font-bold uppercase tracking-[0.22em] text-muted/70">Menu</p>
+          <p className="px-3 pb-2 text-[9px] font-bold uppercase tracking-[0.22em] text-muted/70">{t('nav.menu')}</p>
           <nav className="space-y-1">
             {navItems.map((item) => (
               <NavRow key={item.to} item={item} onNavigate={onClose} />
@@ -128,13 +162,13 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
 
           <div className="mt-7">
             <div className="flex items-center justify-between px-3 pb-2">
-              <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-muted/70">Your space</p>
+              <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-muted/70">{t('nav.yourSpace')}</p>
               <Link
                 to="/favorites"
                 onClick={onClose}
                 className="text-[9px] font-bold text-muted transition hover:text-accent"
               >
-                {favoriteCount} saved
+                {t('nav.saved', { count: favoriteCount })}
               </Link>
             </div>
             <Link
@@ -143,7 +177,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
               className="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-semibold text-slate-400 transition hover:bg-white/[0.035] hover:text-slate-200"
             >
               <Star className="h-[17px] w-[17px] text-muted" />
-              <span className="flex-1">Favorites</span>
+              <span className="flex-1">{t('nav.favorites')}</span>
               <span className="tabular rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[9px] font-extrabold text-slate-300">
                 {favoriteCount}
               </span>
@@ -167,42 +201,63 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
                   onClick={onClose}
                   className="block rounded-xl border border-dashed border-white/[0.08] px-3 py-3 text-[11px] leading-relaxed text-muted transition hover:border-accent/30 hover:text-slate-300"
                 >
-                  Follow a club to pin it here.
+                  {t('nav.followClub')}
                 </Link>
               )}
             </div>
           </div>
         </div>
 
-        <div className="shrink-0 space-y-3 border-t border-white/[0.05] p-3">
-          <div className="relative overflow-hidden rounded-2xl border border-white/[0.06] bg-white/[0.02] p-3.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-accent">Demo workspace</span>
-              <span className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-accent">
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
-                Live
+        <div className="shrink-0 border-t border-white/[0.05] p-3">
+          {user ? (
+            <Link
+              to="/account"
+              onClick={onClose}
+              className="flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-3 transition hover:border-accent/25 hover:bg-white/[0.035]"
+            >
+              <span className="relative grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-[#e0f7e8] to-[#8fd9ae] font-display text-xs font-extrabold text-[#0a1a10] ring-2 ring-white/10">
+                {avatarIsUrl ? (
+                  <img
+                    src={profileAvatar}
+                    alt=""
+                    className="h-full w-full object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  initials
+                )}
+                <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-ink bg-accent" />
               </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[12px] font-semibold text-slate-200">{displayName}</span>
+                <span className="block truncate text-[10px] text-muted">{user.email || t('profile.myAccount')}</span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted" />
+            </Link>
+          ) : (
+            <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-3.5">
+              <p className="text-[12px] font-semibold text-slate-200">{t('profile.guestTitle')}</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-400">{t('profile.guestSubtitle')}</p>
+              <div className="mt-3 space-y-2">
+                <Link
+                  to="/login"
+                  onClick={onClose}
+                  className="flex items-center justify-center gap-1.5 rounded-xl bg-accent px-3 py-2 text-[11px] font-bold text-ink transition hover:bg-accentStrong"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  {t('auth.signIn')}
+                </Link>
+                <Link
+                  to="/signup"
+                  onClick={onClose}
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] px-3 py-2 text-[11px] font-semibold text-slate-300 transition hover:border-accent/30 hover:text-accent"
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  {t('auth.signUp')}
+                </Link>
+              </div>
             </div>
-            <p className="mt-2 text-[11px] leading-relaxed text-slate-400">
-              Every score, table and stat in FOOTLY is simulated for this product preview.
-            </p>
-          </div>
-
-          <Link
-            to="/favorites"
-            onClick={onClose}
-            className="flex items-center gap-3 rounded-xl p-2 transition hover:bg-white/[0.035]"
-          >
-            <span className="relative grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-[#e0f7e8] to-[#8fd9ae] font-display text-xs font-extrabold text-[#0a1a10] ring-2 ring-white/10">
-              AM
-              <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-ink bg-accent" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[12px] font-semibold text-slate-200">Alex Morgan</span>
-              <span className="block truncate text-[9px] uppercase tracking-[0.14em] text-muted">Demo account</span>
-            </span>
-            <ChevronRight className="h-4 w-4 text-muted" />
-          </Link>
+          )}
         </div>
       </aside>
     </>
