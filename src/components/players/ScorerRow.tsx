@@ -3,6 +3,7 @@ import type { Player, Team } from '../../types'
 import { useFootballData } from '../../context/FootballDataContext'
 import { PlayerAvatar } from '../ui/PlayerAvatar'
 import { TeamCrest } from '../ui/TeamCrest'
+import { formatNumber } from '../../lib/utils'
 
 export function ScorerRow({
   player,
@@ -24,7 +25,7 @@ export function ScorerRow({
       ? player.stats.goals
       : metric === 'assists'
         ? player.stats.assists
-        : player.stats.rating.toFixed(1)
+        : formatNumber(player.stats.rating, 1)
 
   return (
     <Link

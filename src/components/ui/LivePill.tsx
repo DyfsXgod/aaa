@@ -1,4 +1,5 @@
 import { motion, useReducedMotion } from 'framer-motion'
+import { useTranslation } from 'react-i18next'
 import type { Match } from '../../types'
 import { cn } from '../../lib/utils'
 
@@ -11,6 +12,7 @@ export function LivePill({
   className?: string
   showLabel?: boolean
 }) {
+  const { t } = useTranslation()
   const isLive = match.status === 'live'
   const isHalf = match.status === 'halftime'
   const reduce = useReducedMotion()
@@ -44,7 +46,7 @@ export function LivePill({
       )}
       {showLabel && (
         <span className="tabular">
-          {isLive ? `${match.minute ?? 0}'` : isHalf ? 'Half-time' : match.status === 'finished' ? 'Full-time' : match.time}
+          {isLive ? `${match.minute ?? 0}'` : isHalf ? t('status.halfTime') : match.status === 'finished' ? t('status.fullTime') : match.time}
         </span>
       )}
     </span>

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { MapPin, Star } from 'lucide-react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
@@ -23,6 +24,7 @@ export function MatchRow({
   awayTeam?: Team
   league?: League
 }) {
+  const { t } = useTranslation()
   const { getTeam, getLeague } = useFootballData()
   const home = homeTeam ?? getTeam(match.homeTeamId)
   const away = awayTeam ?? getTeam(match.awayTeamId)
@@ -57,7 +59,7 @@ export function MatchRow({
               match.status === 'finished' ? 'text-muted' : 'text-slate-200 group-hover:text-white',
             )}
           >
-            {match.status === 'finished' ? 'FT' : match.time}
+            {match.status === 'finished' ? t('status.ft') : match.time}
           </span>
         )}
         {showLeague && <span className="text-[8px] font-semibold text-muted">{league.code}</span>}
@@ -66,7 +68,7 @@ export function MatchRow({
       <Link
         to={`/matches/${match.id}`}
         className="grid min-w-0 flex-1 grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4"
-        aria-label={`${home.name} vs ${away.name}`}
+        aria-label={`${home.name} ${t('common.vs')} ${away.name}`}
       >
         <div className="flex min-w-0 items-center justify-end gap-2.5">
           <span className="hidden truncate text-[13px] font-semibold text-slate-300 transition-colors duration-300 group-hover:text-white sm:block">
@@ -112,7 +114,7 @@ export function MatchRow({
       <button
         type="button"
         onClick={() => toggleMatch(match.id)}
-        aria-label={favorite ? 'Remove match from favorites' : 'Add match to favorites'}
+        aria-label={favorite ? t('favorites.remove') : t('favorites.add')}
         className={cn(
           'grid h-7 w-7 shrink-0 place-items-center rounded-lg transition-all duration-200 active:scale-90',
           favorite

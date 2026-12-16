@@ -1,3 +1,4 @@
+import i18n from '../i18n'
 import { supabase } from '../lib/supabase'
 import { getApiBaseUrl } from './client'
 
@@ -84,20 +85,20 @@ async function request<T>(
         signal: controller.signal,
       })
     } catch {
-      if (timedOut) throw new MeApiError('Request timed out')
+      if (timedOut) throw new MeApiError(i18n.t('errors.timeout'))
       if (externalSignal?.aborted || controller.signal.aborted) {
-        throw new MeApiError('Request aborted')
+        throw new MeApiError(i18n.t('errors.aborted'))
       }
-      throw new MeApiError('Network request failed')
+      throw new MeApiError(i18n.t('errors.network'))
     }
 
     let parsed: unknown
     try {
       parsed = await response.json()
     } catch {
-      if (timedOut) throw new MeApiError('Request timed out')
+      if (timedOut) throw new MeApiError(i18n.t('errors.timeout'))
       if (externalSignal?.aborted || controller.signal.aborted) {
-        throw new MeApiError('Request aborted')
+        throw new MeApiError(i18n.t('errors.aborted'))
       }
       parsed = null
     }
@@ -114,7 +115,7 @@ async function request<T>(
       const message =
         typeof errorPayload?.message === 'string'
           ? errorPayload.message
-          : `Request failed (${response.status})`
+          : i18n.t('errors.requestFailed', { status: response.status })
       throw new MeApiError(message, response.status)
     }
 
@@ -123,7 +124,7 @@ async function request<T>(
       !Object.prototype.hasOwnProperty.call(payload, 'data') ||
       payload.data === undefined
     ) {
-      throw new MeApiError('Unexpected response from server', response.status)
+      throw new MeApiError(i18n.t('errors.unexpectedResponse'), response.status)
     }
 
     return payload.data as T

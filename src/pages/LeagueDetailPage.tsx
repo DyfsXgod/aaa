@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
   ArrowLeft,
@@ -28,7 +29,7 @@ import {
 import { playersInLeague } from '../data'
 import { useFootballData } from '../context/FootballDataContext'
 import { axisTickStyle, chartTooltipStyle, gridStroke } from '../lib/chart'
-import { cn } from '../lib/utils'
+import { cn, formatMatchDateLabel, formatNumber, localizeCountry, localizeLeagueDescription } from '../lib/utils'
 import { FadeIn } from '../components/ui/FadeIn'
 import { SectionHeader } from '../components/ui/SectionHeader'
 import { StandingTable } from '../components/leagues/StandingTable'
@@ -40,14 +41,15 @@ import { EmptyState } from '../components/ui/EmptyState'
 
 type Tab = 'overview' | 'standings' | 'fixtures' | 'stats'
 
-const tabs: { id: Tab; label: string; icon: typeof Goal }[] = [
-  { id: 'overview', label: 'Overview', icon: Trophy },
-  { id: 'standings', label: 'Standings', icon: ListFilter },
-  { id: 'fixtures', label: 'Fixtures', icon: CalendarDays },
-  { id: 'stats', label: 'Stats', icon: BarChart3 },
+const tabs: { id: Tab; icon: typeof Goal }[] = [
+  { id: 'overview', icon: Trophy },
+  { id: 'standings', icon: ListFilter },
+  { id: 'fixtures', icon: CalendarDays },
+  { id: 'stats', icon: BarChart3 },
 ]
 
 export function LeagueDetailPage() {
+  const { t } = useTranslation()
   const { leagueId = 'premier-league' } = useParams()
   const navigate = useNavigate()
   const { getLeague, getTeam, matches, standings, teams: allTeams } = useFootballData()
@@ -96,7 +98,7 @@ export function LeagueDetailPage() {
         className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-muted transition hover:text-white"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
-        Back
+        {t('common.back')}
       </button>
 
       <section className="card relative overflow-hidden p-5 sm:p-7">
@@ -110,7 +112,7 @@ export function LeagueDetailPage() {
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.07] bg-white/[0.03] px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.16em] text-muted">
                 <MapPin className="h-3 w-3" />
-                {league.country}
+                {localizeCountry(league.countryCode, league.country)}
               </span>
               <span className="rounded-full border border-white/[0.07] bg-white/[0.03] px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.16em] text-muted">
                 {league.season}
@@ -119,15 +121,15 @@ export function LeagueDetailPage() {
             <h1 className="mt-4 font-display text-3xl font-extrabold tracking-[-0.03em] text-white sm:text-4xl">
               {league.name}
             </h1>
-            <p className="mt-2 max-w-xl text-[13px] leading-relaxed text-muted">{league.description}</p>
+            <p className="mt-2 max-w-xl text-[13px] leading-relaxed text-muted">{localizeLeagueDescription(league.id, league.description)}</p>
           </div>
 
           <div className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2">
             {[
-              { label: 'Clubs', value: teams.length, icon: Users },
-              { label: 'Matches', value: playedMatches.length, icon: CalendarDays },
-              { label: 'Goals', value: goals, icon: Goal },
-              { label: 'Avg / match', value: playedMatches.length ? (goals / playedMatches.length).toFixed(1) : '0.0', icon: Target },
+              { label: t('leagueDetail.clubs'), value: teams.length, icon: Users },
+              { label: t('leagueDetail.matches'), value: playedMatches.length, icon: CalendarDays },
+              { label: t('leagueDetail.goals'), value: goals, icon: Goal },
+              { label: t('leagueDetail.avgPerMatch'), value: formatNumber(playedMatches.length ? goals / playedMatches.length : 0, 1), icon: Target },
             ].map((stat) => {
               const Icon = stat.icon
               return (
@@ -172,7 +174,7 @@ export function LeagueDetailPage() {
                   />
                 )}
                 <Icon className="relative h-3.5 w-3.5" />
-                <span className="relative">{item.label}</span>
+                <span className="relative">{t(`leagueDetail.${item.id}`)}</span>
               </button>
             )
           })}
@@ -181,7 +183,7 @@ export function LeagueDetailPage() {
           to="/analytics"
           className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-muted transition hover:text-accent"
         >
-          League analytics
+          {t('leagueDetail.leagueAnalytics')}
           <ArrowUpRight className="h-3.5 w-3.5" />
         </Link>
       </div>
@@ -193,9 +195,9 @@ export function LeagueDetailPage() {
             <div className="card overflow-hidden p-4">
               <SectionHeader
                 icon={Trophy}
-                title="League table"
-                subtitle="Current standings"
-                action={{ label: 'Full table', to: `/leagues/${league.id}` }}
+                title={t('leagueDetail.leagueTable')}
+                subtitle={t('leagueDetail.currentStandings')}
+                action={{ label: t('common.fullTable'), to: `/leagues/${league.id}` }}
                 className="mb-2"
               />
               <button type="button" onClick={() => setTab('standings')} className="block w-full text-left">
@@ -206,9 +208,9 @@ export function LeagueDetailPage() {
             <div className="card p-4">
               <SectionHeader
                 icon={Goal}
-                title="Top scorers"
+                title={t('leagues.topScorers')}
                 subtitle={league.shortName}
-                action={{ label: 'Players', to: '/players' }}
+                action={{ label: t('common.players'), to: '/players' }}
                 className="mb-2"
               />
               <div className="space-y-0.5">
@@ -224,14 +226,14 @@ export function LeagueDetailPage() {
               <div className="flex items-center justify-between border-b border-white/[0.05] px-4 py-3.5">
                 <h3 className="flex items-center gap-2 font-display text-sm font-bold text-white">
                   <CalendarDays className="h-4 w-4 text-accent" />
-                  Upcoming fixtures
+                  {t('leagueDetail.upcomingFixtures')}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setTab('fixtures')}
                   className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.12em] text-muted transition hover:text-accent"
                 >
-                  All
+                  {t('common.all')}
                   <ChevronRight className="h-3 w-3" />
                 </button>
               </div>
@@ -240,7 +242,7 @@ export function LeagueDetailPage() {
                   <MatchRow key={match.id} match={match} />
                 ))}
                 {fixtures.length === 0 && (
-                  <p className="px-3 py-6 text-center text-xs text-muted">No upcoming fixtures scheduled.</p>
+                  <p className="px-3 py-6 text-center text-xs text-muted">{t('leagueDetail.noUpcoming')}</p>
                 )}
               </div>
             </div>
@@ -249,16 +251,16 @@ export function LeagueDetailPage() {
               <div className="flex items-center justify-between border-b border-white/[0.05] px-4 py-3.5">
                 <h3 className="flex items-center gap-2 font-display text-sm font-bold text-white">
                   <ListFilter className="h-4 w-4 text-accent" />
-                  Latest results
+                  {t('leagueDetail.latestResults')}
                 </h3>
-                <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted">Full-time</span>
+                <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted">{t('leagueDetail.fullTime')}</span>
               </div>
               <div className="space-y-0.5 p-2">
                 {results.slice(0, 4).map((match) => (
                   <MatchRow key={match.id} match={match} />
                 ))}
                 {results.length === 0 && (
-                  <p className="px-3 py-6 text-center text-xs text-muted">No results recorded yet.</p>
+                  <p className="px-3 py-6 text-center text-xs text-muted">{t('leagueDetail.noResults')}</p>
                 )}
               </div>
             </div>
@@ -271,9 +273,9 @@ export function LeagueDetailPage() {
           <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,0.6fr)]">
             <div className="card overflow-hidden">
               <div className="border-b border-white/[0.05] px-4 py-4">
-                <h2 className="font-display text-base font-bold text-white">{league.name} table</h2>
+                <h2 className="font-display text-base font-bold text-white">{t('matchDetail.table', { league: league.name })}</h2>
                 <p className="mt-0.5 text-[11px] text-muted">
-                  {league.season} · {rows.length} clubs · top four highlighted
+                  {t('leagueDetail.tableSub', { season: league.season, count: rows.length })}
                 </p>
               </div>
               <div className="p-3">
@@ -283,7 +285,7 @@ export function LeagueDetailPage() {
 
             <div className="space-y-4">
               <div className="card p-4">
-                <SectionHeader icon={Shield} title="Form guide" className="mb-2" />
+                <SectionHeader icon={Shield} title={t('leagueDetail.formGuide')} className="mb-2" />
                 <div className="space-y-1.5">
                   {rows.map((row) => {
                     const team = getTeam(row.teamId)
@@ -305,14 +307,14 @@ export function LeagueDetailPage() {
               </div>
 
               <div className="card p-4">
-                <SectionHeader icon={Trophy} title="Competition info" className="mb-2" />
+                <SectionHeader icon={Trophy} title={t('leagueDetail.competitionInfo')} className="mb-2" />
                 <dl className="space-y-2 text-[11px]">
                   {[
-                    { label: 'Country', value: league.country },
-                    { label: 'Season', value: league.season },
-                    { label: 'Clubs', value: `${teams.length} tracked` },
-                    { label: 'Total goals', value: goals },
-                    { label: 'Matches played', value: playedMatches.length },
+                    { label: t('leagueDetail.country'), value: localizeCountry(league.countryCode, league.country) },
+                    { label: t('common.season'), value: league.season },
+                    { label: t('leagueDetail.clubs2'), value: t('leagueDetail.clubsTracked', { count: teams.length }) },
+                    { label: t('leagueDetail.totalGoals'), value: goals },
+                    { label: t('leagueDetail.matchesPlayed'), value: playedMatches.length },
                   ].map((item) => (
                     <div key={item.label} className="flex items-center justify-between gap-3">
                       <dt className="text-muted">{item.label}</dt>
@@ -331,17 +333,17 @@ export function LeagueDetailPage() {
           {fixtureGroups.length === 0 ? (
             <EmptyState
               icon={CalendarDays}
-              title="No fixtures scheduled"
-              description="There are no upcoming matches for this competition in the demo dataset."
+              title={t('leagueDetail.noFixtures')}
+              description={t('leagueDetail.noFixturesText')}
             />
           ) : (
             <div className="grid gap-5 xl:grid-cols-2">
               {fixtureGroups.map(([dateLabel, dayMatches]) => (
                 <div key={dateLabel} className="card overflow-hidden">
                   <div className="flex items-center justify-between border-b border-white/[0.05] px-4 py-3.5">
-                    <h3 className="font-display text-sm font-bold text-white">{dateLabel}</h3>
+                    <h3 className="font-display text-sm font-bold text-white">{formatMatchDateLabel(dateLabel)}</h3>
                     <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted">
-                      {dayMatches.length} fixtures
+                      {t('matches.fixtures', { count: dayMatches.length })}
                     </span>
                   </div>
                   <div className="space-y-0.5 p-2">
@@ -356,8 +358,8 @@ export function LeagueDetailPage() {
 
           <div className="mt-4 card overflow-hidden">
             <div className="flex items-center justify-between border-b border-white/[0.05] px-4 py-3.5">
-              <h3 className="font-display text-sm font-bold text-white">Recent results</h3>
-              <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted">Full-time</span>
+              <h3 className="font-display text-sm font-bold text-white">{t('leagueDetail.recentResults')}</h3>
+              <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted">{t('leagueDetail.fullTime')}</span>
             </div>
             <div className="grid gap-x-4 p-2 md:grid-cols-2">
               {results.map((match) => (
@@ -372,10 +374,10 @@ export function LeagueDetailPage() {
         <motion.div key="stats" initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? { opacity: 1 } : { opacity: 0, y: -6 }} transition={{ duration: 0.22 }}>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {[
-              { label: 'Goals scored', value: goals, hint: 'all played matches' },
-              { label: 'Goals / match', value: playedMatches.length ? (goals / playedMatches.length).toFixed(2) : '0.00', hint: 'league average' },
-              { label: 'Clubs tracked', value: teams.length, hint: 'in this demo' },
-              { label: 'Top attack', value: chartData[0]?.name ?? '—', hint: `${chartData[0]?.goals ?? 0} goals` },
+              { label: t('leagueDetail.goalsScored'), value: goals, hint: t('leagueDetail.allPlayed') },
+              { label: t('leagueDetail.goalsPerMatch'), value: formatNumber(playedMatches.length ? goals / playedMatches.length : 0, 2), hint: t('leagueDetail.leagueAverage') },
+              { label: t('leagueDetail.clubsTracked', { count: teams.length }), value: teams.length, hint: t('leagueDetail.inThisDemo') },
+              { label: t('leagueDetail.topAttack'), value: chartData[0]?.name ?? '—', hint: t('matches.goals', { count: chartData[0]?.goals ?? 0 }) },
             ].map((stat) => (
               <div key={stat.label} className="card p-4">
                 <div className="label">{stat.label}</div>
@@ -387,7 +389,7 @@ export function LeagueDetailPage() {
 
           <div className="mt-4 grid gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)]">
             <div className="card p-4">
-              <SectionHeader icon={BarChart3} title="Goals by club" subtitle="Scored vs conceded" className="mb-4" />
+              <SectionHeader icon={BarChart3} title={t('leagueDetail.goalsByClub')} subtitle={t('leagueDetail.scoredVsConceded')} className="mb-4" />
               <div className="h-[300px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={chartData} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
@@ -399,19 +401,19 @@ export function LeagueDetailPage() {
                       labelStyle={{ color: '#7c8d83' }}
                       cursor={{ fill: 'rgba(255,255,255,.03)' }}
                     />
-                    <Bar dataKey="goals" name="Goals" radius={[4, 4, 0, 0]}>
+                    <Bar dataKey="goals" name={t('leagueDetail.goals2')} radius={[4, 4, 0, 0]}>
                       {chartData.map((entry) => (
                         <Cell key={entry.teamId} fill={entry.teamId === chartData[0]?.teamId ? '#3ddc84' : '#2f7d55'} />
                       ))}
                     </Bar>
-                    <Bar dataKey="conceded" name="Conceded" fill="rgba(255,255,255,.12)" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="conceded" name={t('leagueDetail.conceded')} fill="rgba(255,255,255,.12)" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </div>
 
             <div className="card p-4">
-              <SectionHeader icon={Goal} title="Leading scorers" subtitle="Goals in this league" className="mb-2" />
+              <SectionHeader icon={Goal} title={t('leagueDetail.leadingScorers')} subtitle={t('leagueDetail.goalsInLeague')} className="mb-2" />
               <div className="space-y-0.5">
                 {scorers.slice(0, 7).map((player, index) => (
                   <ScorerRow key={player.id} player={player} rank={index + 1} metric="goals" />

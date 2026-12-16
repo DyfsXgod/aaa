@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { ArrowUpRight } from 'lucide-react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import type { League, Match, Team } from '../../types'
 import { useFootballData } from '../../context/FootballDataContext'
-import { cn } from '../../lib/utils'
+import { cn, formatNumber } from '../../lib/utils'
 import { progressForMatch } from '../../lib/utils'
 import { TeamCrest } from '../ui/TeamCrest'
 import { LeagueBadge } from '../ui/LeagueBadge'
@@ -24,6 +25,7 @@ export function LiveMatchCard({
   awayTeam?: Team
   league?: League
 }) {
+  const { t } = useTranslation()
   const { getTeam, getLeague } = useFootballData()
   const home = homeTeam ?? getTeam(match.homeTeamId)
   const away = awayTeam ?? getTeam(match.awayTeamId)
@@ -52,7 +54,7 @@ export function LiveMatchCard({
         isLive && 'hover:shadow-[0_18px_44px_-28px_rgba(61,220,132,0.35)]',
         flash && !reduce && 'animate-[goal-flash_0.9s_ease-out]',
       )}
-      aria-label={`${home.name} vs ${away.name} live`}
+      aria-label={`${home.name} ${t('common.vs')} ${away.name} ${t('status.live')}`}
     >
       {isLive && (
         <span
@@ -102,14 +104,14 @@ export function LiveMatchCard({
       <div className="relative mt-4 border-t border-white/[0.05] pt-3">
         <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
           <span>
-            {match.stats.shots[0]} - {match.stats.shots[1]} shots
+            {match.stats.shots[0]} - {match.stats.shots[1]} {t('matchDetail.shots')}
           </span>
           <span className="flex items-center gap-1 text-accent opacity-0 transition duration-300 group-hover:opacity-100">
-            Match centre
+            {t('common.matchCentre')}
             <ArrowUpRight className="h-3 w-3 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
           </span>
           <span>
-            xG {match.stats.xG[0].toFixed(1)} - {match.stats.xG[1].toFixed(1)}
+            {t('players.xg')} {formatNumber(match.stats.xG[0], 1)} - {formatNumber(match.stats.xG[1], 1)}
           </span>
         </div>
         <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/[0.06]">

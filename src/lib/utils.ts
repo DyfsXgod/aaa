@@ -1,4 +1,5 @@
 import type { FormResult, Match, Player, PlayerAttributes, Position } from '../types'
+import i18n from '../i18n'
 
 export function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(' ')
@@ -29,30 +30,26 @@ export function ordinal(value: number) {
 }
 
 export function positionLabel(position: Position) {
-  return {
-    GK: 'Goalkeeper',
-    DF: 'Defender',
-    MF: 'Midfielder',
-    FW: 'Forward',
-  }[position]
+  const key: Record<Position, string> = { GK: 'goalkeeper', DF: 'defender', MF: 'midfielder', FW: 'forward' }
+  return i18n.t(`position.${key[position]}`)
 }
 
 export function positionShort(position: Position) {
-  return position
+  return i18n.t(`position.${position}`)
 }
 
 export function statusText(match: Match) {
   if (match.status === 'live') return `${match.minute ?? 0}'`
-  if (match.status === 'halftime') return 'HT'
-  if (match.status === 'finished') return 'FT'
+  if (match.status === 'halftime') return i18n.t('status.ht')
+  if (match.status === 'finished') return i18n.t('status.ft')
   return match.time
 }
 
 export function statusLabel(match: Match) {
-  if (match.status === 'live') return 'Live'
-  if (match.status === 'halftime') return 'Half-time'
-  if (match.status === 'finished') return 'Full-time'
-  return 'Scheduled'
+  if (match.status === 'live') return i18n.t('status.live')
+  if (match.status === 'halftime') return i18n.t('status.halfTime')
+  if (match.status === 'finished') return i18n.t('status.fullTime')
+  return i18n.t('status.scheduled')
 }
 
 export function progressForMatch(match: Match) {
@@ -69,7 +66,7 @@ export function formTone(result: FormResult) {
 }
 
 export function todayLabel() {
-  return new Intl.DateTimeFormat('en-GB', {
+  return new Intl.DateTimeFormat(i18n.language, {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -77,7 +74,7 @@ export function todayLabel() {
 }
 
 export function longTodayLabel() {
-  return new Intl.DateTimeFormat('en-GB', {
+  return new Intl.DateTimeFormat(i18n.language, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -113,8 +110,82 @@ export function getPlayerAttributes(player: Player): PlayerAttributes {
 }
 
 export function formatNumber(value: number, digits = 0) {
-  return new Intl.NumberFormat('en-GB', {
+  return new Intl.NumberFormat(i18n.language, {
     maximumFractionDigits: digits,
     minimumFractionDigits: digits,
   }).format(value)
+}
+
+export function formatDate(value: string | Date, options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }) {
+  const date = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(date.getTime())) return String(value)
+  return new Intl.DateTimeFormat(i18n.language, { ...options, timeZone: 'UTC' }).format(date)
+}
+
+export function formatMatchDateLabel(label: string) {
+  if (label === 'Today') return i18n.t('common.today')
+  if (label === 'Tomorrow') return i18n.t('common.tomorrow')
+  const parsed = label.match(/^[A-Za-z]{3} (\d{1,2}) ([A-Za-z]{3})$/)
+  if (!parsed) return label
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const month = months.indexOf(parsed[2])
+  if (month < 0) return label
+  return new Intl.DateTimeFormat(i18n.language, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+    .format(new Date(Date.UTC(2026, month, Number(parsed[1]))))
+}
+
+const regionCodes: Record<string, string> = {
+  ARG: 'AR', BEL: 'BE', BRA: 'BR', CZE: 'CZ', ECU: 'EC', EGY: 'EG', ESP: 'ES',
+  FRA: 'FR', GEO: 'GE', GER: 'DE', GUI: 'GN', ITA: 'IT', JPN: 'JP', KOS: 'XK',
+  NED: 'NL', NGA: 'NG', NOR: 'NO', POL: 'PL', POR: 'PT', SEN: 'SN', SRB: 'RS',
+  SVN: 'SI', SWE: 'SE', TUR: 'TR', USA: 'US',
+}
+
+export function localizeCountry(code: string, fallback: string) {
+  if (code === 'ENG') return i18n.t('country.england')
+  if (code === 'SCO') return i18n.t('country.scotland')
+  if (code === 'UEFA') return i18n.t('country.europe')
+  const region = regionCodes[code]
+  if (!region) return fallback
+  return new Intl.DisplayNames([i18n.language], { type: 'region' }).of(region) ?? fallback
+}
+
+export function localizeLeagueDescription(id: string, fallback: string) {
+  const key = `leagueCopy.${id}`
+  return i18n.exists(key) ? i18n.t(key) : fallback
+}
+
+const eventDetailKeys: Record<string, string> = {
+  'Tactical foul': 'tacticalFoul',
+  'Left-footed strike from the edge of the box': 'leftFootedStrike',
+  'Curled finish into the far corner': 'curledFinish',
+  'Late challenge': 'lateChallenge',
+  'Stopped a counter': 'stoppedCounter',
+  'Header saved at the near post': 'headerSaved',
+  Penalty: 'penalty',
+  'Low drive from the edge of the area': 'lowDrive',
+  'Counter-attack finish': 'counterFinish',
+  'Header from a corner': 'headerCorner',
+  'Solo run and finish': 'soloRun',
+  'Second bookable offence': 'secondYellow',
+  'Converted from the penalty spot': 'penaltyConverted',
+  'Close-range finish': 'closeRange',
+  'Free-kick': 'freeKick',
+  'Header from a cross': 'headerCross',
+  'First-time finish': 'firstTime',
+  'Breakaway goal': 'breakaway',
+  'Shot from outside the box': 'outsideShot',
+}
+
+export function localizeEventDetail(detail: string) {
+  if (detail.startsWith('Assist: ')) return i18n.t('eventDetail.assist', { player: detail.slice(8) })
+  if (detail.startsWith('Replaced by ')) return i18n.t('eventDetail.replacedBy', { player: detail.slice(12) })
+  const key = eventDetailKeys[detail]
+  return key ? i18n.t(`eventDetail.${key}`) : detail
+}
+
+export function formatTime(value: string | Date) {
+  const date = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(date.getTime())) return String(value)
+  return new Intl.DateTimeFormat(i18n.language, { hour: '2-digit', minute: '2-digit' }).format(date)
 }

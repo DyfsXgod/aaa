@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { ArrowUpRight, Clock3, MapPin } from 'lucide-react'
 import type { League, Match, Team } from '../../types'
 import { useFootballData } from '../../context/FootballDataContext'
-import { cn } from '../../lib/utils'
+import { cn, formatMatchDateLabel } from '../../lib/utils'
 import { TeamCrest } from '../ui/TeamCrest'
 import { LeagueBadge } from '../ui/LeagueBadge'
 
@@ -17,6 +18,7 @@ export function MatchCard({
   awayTeam?: Team
   league?: League
 }) {
+  const { t } = useTranslation()
   const { getTeam, getLeague } = useFootballData()
   const home = homeTeam ?? getTeam(match.homeTeamId)
   const away = awayTeam ?? getTeam(match.awayTeamId)
@@ -26,7 +28,7 @@ export function MatchCard({
     <Link
       to={`/matches/${match.id}`}
       className="card card-hover group relative flex flex-col overflow-hidden p-4"
-      aria-label={`${home.name} vs ${away.name}`}
+      aria-label={`${home.name} ${t('common.vs')} ${away.name}`}
     >
       <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/0 to-transparent transition-opacity duration-300 group-hover:via-accent/50" />
       <div className="flex items-center justify-between gap-2">
@@ -55,7 +57,7 @@ export function MatchCard({
           {match.venue}
         </span>
         <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted transition-colors duration-300 group-hover:text-accent">
-          {match.dateLabel}
+          {formatMatchDateLabel(match.dateLabel)}
           <ArrowUpRight className="h-3 w-3 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
         </span>
       </div>

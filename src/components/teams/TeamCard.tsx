@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { ArrowUpRight, Building2, MapPin } from 'lucide-react'
 import type { Team } from '../../types'
 import { useFootballData } from '../../context/FootballDataContext'
@@ -7,6 +8,7 @@ import { FormPills } from '../ui/FormPills'
 import { TiltCard } from '../ui/TiltCard'
 
 export function TeamCard({ team }: { team: Team }) {
+  const { t } = useTranslation()
   const { getLeague } = useFootballData()
   const league = getLeague(team.leagueId)
 
@@ -38,7 +40,7 @@ export function TeamCard({ team }: { team: Team }) {
       <div className="mt-4 flex items-center justify-between gap-2 border-t border-white/[0.05] pt-3">
         <FormPills form={team.form} size="xs" />
         <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted transition-colors duration-300 group-hover:text-accent">
-          Club
+          {t('teams.clubLabel')}
           <ArrowUpRight className="h-3 w-3 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
         </span>
       </div>

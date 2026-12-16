@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { ArrowUpRight, ChevronRight, Goal, Layers, Star, Trophy } from 'lucide-react'
 import { playersInLeague } from '../data'
 import { useFootballData } from '../context/FootballDataContext'
-import { cn } from '../lib/utils'
+import { cn, localizeCountry, localizeLeagueDescription } from '../lib/utils'
 import { PageHeader } from '../components/ui/PageHeader'
 import { FadeIn } from '../components/ui/FadeIn'
 import { SectionHeader } from '../components/ui/SectionHeader'
@@ -13,6 +14,7 @@ import { StandingTable } from '../components/leagues/StandingTable'
 import { ScorerRow } from '../components/players/ScorerRow'
 
 export function LeaguesPage() {
+  const { t } = useTranslation()
   const { leagues, matches, standings, teams } = useFootballData()
   const [selected, setSelected] = useState(leagues[0].id)
   const league = leagues.find((item) => item.id === selected) ?? leagues[0]
@@ -22,22 +24,22 @@ export function LeaguesPage() {
   return (
     <div className="space-y-8">
       <PageHeader
-        eyebrow="Competitions"
-        title="Leagues"
-        description="Europe’s leading divisions and the Champions League, with live tables, fixtures, form and the players setting the pace."
+        eyebrow={t('leagues.kicker')}
+        title={t('leagues.title')}
+        description={t('leagues.description')}
         actions={
           <span className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[11px] font-semibold text-slate-300">
             <Trophy className="h-3.5 w-3.5 text-accent" />
-            Season 2026/27
+            {t('common.season')} 2026/27
           </span>
         }
       >
         <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
           {[
-            { label: 'Competitions', value: leagues.length },
-            { label: 'Clubs', value: teams.length },
-            { label: 'Fixtures', value: matches.length },
-            { label: 'Players', value: [...new Set(playersInLeague(league.id).map((p) => p.id))].length },
+            { label: t('common.competitions'), value: leagues.length },
+            { label: t('common.clubs'), value: teams.length },
+            { label: t('leagues.fixtures'), value: matches.length },
+            { label: t('common.players'), value: [...new Set(playersInLeague(league.id).map((p) => p.id))].length },
           ].map((item) => (
             <span key={item.label}>
               <span className="tabular mr-1.5 font-display text-sm font-extrabold text-white">{item.value}</span>
@@ -58,9 +60,9 @@ export function LeaguesPage() {
       <FadeIn delay={0.08}>
         <SectionHeader
           icon={Layers}
-          title="Standings snapshot"
-          subtitle="Switch competitions to preview the table and leading scorers"
-          action={{ label: 'All teams', to: '/teams' }}
+          title={t('leagues.standingsSnapshot')}
+          subtitle={t('leagues.standingsSnapshotSub')}
+          action={{ label: t('common.allTeams'), to: '/teams' }}
         />
         <div className="mb-4">
           <FilterChips
@@ -84,7 +86,7 @@ export function LeaguesPage() {
                   <div>
                     <h3 className="font-display text-base font-bold text-white">{league.name}</h3>
                     <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
-                      {league.country} · {league.season}
+                      {localizeCountry(league.countryCode, league.country)} · {league.season}
                     </p>
                   </div>
                 </div>
@@ -92,7 +94,7 @@ export function LeaguesPage() {
                   to={`/leagues/${league.id}`}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-200 transition hover:bg-white/[0.07]"
                 >
-                  Open league
+                  {t('common.openLeague')}
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
@@ -100,12 +102,12 @@ export function LeaguesPage() {
             <div className="p-3">
               <StandingTable rows={rows} highlightTop={4} />
               <div className="mt-3 flex items-center justify-between border-t border-white/[0.05] px-2 pt-3 text-[10px] text-muted">
-                <span>Top four qualify for the Champions League.</span>
+                <span>{t('leagues.topFour')}</span>
                 <Link
                   to={`/leagues/${league.id}`}
                   className="flex items-center gap-1 font-semibold text-slate-300 transition hover:text-accent"
                 >
-                  Full standings
+                  {t('leagues.fullStandings')}
                   <ChevronRight className="h-3 w-3" />
                 </Link>
               </div>
@@ -115,9 +117,9 @@ export function LeaguesPage() {
           <div className="card p-4">
             <SectionHeader
               icon={Goal}
-              title="Top scorers"
+              title={t('leagues.topScorers')}
               subtitle={league.shortName}
-              action={{ label: 'All players', to: '/players' }}
+              action={{ label: t('common.allPlayers'), to: '/players' }}
               className="mb-2"
             />
             <div className="space-y-0.5">
@@ -128,9 +130,9 @@ export function LeaguesPage() {
             <div className="mt-4 rounded-xl border border-white/[0.06] bg-white/[0.025] p-3">
               <p className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.14em] text-muted">
                 <Star className="h-3 w-3 text-amber" />
-                Competition note
+                {t('leagues.competitionNote')}
               </p>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-slate-400">{league.description}</p>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-slate-400">{localizeLeagueDescription(league.id, league.description)}</p>
             </div>
           </div>
         </div>
@@ -156,7 +158,7 @@ export function LeaguesPage() {
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-display text-sm font-bold text-white">{item.name}</span>
                 <span className="block text-[10px] text-muted">
-                  {item.country} · {standings[item.id]?.length ?? 0} clubs tracked
+                  {localizeCountry(item.countryCode, item.country)} · {t('leagues.clubsTracked', { count: standings[item.id]?.length ?? 0 })}
                 </span>
               </span>
               <ChevronRight className="h-4 w-4 text-muted transition group-hover:translate-x-0.5 group-hover:text-accent" />

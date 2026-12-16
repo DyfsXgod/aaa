@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
+import { useTranslation } from 'react-i18next'
 import type { StandingRow } from '../../types'
 import { useFootballData } from '../../context/FootballDataContext'
 import { cn } from '../../lib/utils'
@@ -18,6 +19,7 @@ export function StandingTable({
   highlightTop?: number
   highlightTeamId?: string
 }) {
+  const { t } = useTranslation()
   const { getTeam } = useFootballData()
   const reduce = useReducedMotion()
   return (
@@ -25,15 +27,15 @@ export function StandingTable({
       <table className="w-full min-w-[520px] border-separate border-spacing-0 text-left">
         <thead>
           <tr className="text-[9px] font-bold uppercase tracking-[0.16em] text-muted">
-            <th className="w-9 px-2 py-2 font-semibold">#</th>
-            <th className="px-2 py-2 font-semibold">Club</th>
-            <th className="w-9 px-2 py-2 text-center font-semibold">P</th>
-            {!compact && <th className="w-9 px-2 py-2 text-center font-semibold">W</th>}
-            {!compact && <th className="w-9 px-2 py-2 text-center font-semibold">D</th>}
-            {!compact && <th className="w-9 px-2 py-2 text-center font-semibold">L</th>}
-            <th className="w-12 px-2 py-2 text-center font-semibold">GD</th>
-            <th className="w-10 px-2 py-2 text-center font-semibold">Pts</th>
-            {!compact && <th className="hidden px-2 py-2 text-center font-semibold md:table-cell">Form</th>}
+            <th className="w-9 px-2 py-2 font-semibold">{t('standing.pos')}</th>
+            <th className="px-2 py-2 font-semibold">{t('standing.club')}</th>
+            <th className="w-9 px-2 py-2 text-center font-semibold">{t('standing.p')}</th>
+            {!compact && <th className="w-9 px-2 py-2 text-center font-semibold">{t('standing.w')}</th>}
+            {!compact && <th className="w-9 px-2 py-2 text-center font-semibold">{t('standing.d')}</th>}
+            {!compact && <th className="w-9 px-2 py-2 text-center font-semibold">{t('standing.l')}</th>}
+            <th className="w-12 px-2 py-2 text-center font-semibold">{t('standing.gd')}</th>
+            <th className="w-10 px-2 py-2 text-center font-semibold">{t('standing.pts')}</th>
+            {!compact && <th className="hidden px-2 py-2 text-center font-semibold md:table-cell">{t('common.form')}</th>}
           </tr>
         </thead>
         <tbody>

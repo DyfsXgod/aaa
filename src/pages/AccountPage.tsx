@@ -286,7 +286,7 @@ export function AccountPage() {
               type="url"
               value={avatarUrl}
               onChange={(event) => setAvatarUrl(event.target.value)}
-              placeholder="https://…"
+              placeholder={t('account.avatarUrlPlaceholder')}
               maxLength={2048}
               disabled={loadingProfile}
               className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-sm text-white outline-none transition focus:border-accent/40 disabled:opacity-60"

@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'framer-motion'
-import { cn } from '../../lib/utils'
+import { cn, formatNumber } from '../../lib/utils'
 import { easeOut } from '../../lib/motion'
 
 interface StatBarProps {
@@ -14,7 +14,7 @@ interface StatBarProps {
 export function StatBar({ label, home, away, suffix = '', decimals = 0, className }: StatBarProps) {
   const total = home + away || 1
   const homeWidth = (home / total) * 100
-  const format = (value: number) => `${value.toFixed(decimals)}${suffix}`
+  const format = (value: number) => `${formatNumber(value, decimals)}${suffix}`
   const reduce = useReducedMotion()
 
   return (

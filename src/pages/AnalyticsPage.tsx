@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import {
   ArrowUpRight,
   BarChart3,
@@ -41,7 +42,7 @@ import {
 import { getPlayer } from '../data'
 import { useFootballData } from '../context/FootballDataContext'
 import { axisTickStyle, chartColors, chartTooltipStyle, gridStroke } from '../lib/chart'
-import { cn } from '../lib/utils'
+import { cn, formatNumber } from '../lib/utils'
 import { PageHeader } from '../components/ui/PageHeader'
 import { StatTile } from '../components/ui/StatTile'
 import { FadeIn } from '../components/ui/FadeIn'
@@ -51,6 +52,7 @@ import { TeamCrest } from '../components/ui/TeamCrest'
 import { RatingRing } from '../components/ui/RatingRing'
 
 export function AnalyticsPage() {
+  const { t } = useTranslation()
   const { getTeam, matches, topScorers, totalGoals } = useFootballData()
   const avgGoals = leagueMetrics.reduce((sum, league) => sum + league.goalsPerMatch, 0) / leagueMetrics.length
   const avgXG = leagueMetrics.reduce((sum, league) => sum + league.xGPerMatch, 0) / leagueMetrics.length
@@ -69,20 +71,20 @@ export function AnalyticsPage() {
   return (
     <div className="space-y-8">
       <PageHeader
-        eyebrow="Performance lab"
-        title="Analytics"
-        description="A league-wide read on goals, expected goals, discipline and the players driving the numbers. Built from the demo dataset."
+        eyebrow={t('analytics.kicker')}
+        title={t('analytics.title')}
+        description={t('analytics.description')}
         actions={
           <>
             <span className="inline-flex items-center gap-1.5 rounded-xl border border-accent/20 bg-accent/[0.07] px-3 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-accent">
               <Sparkles className="h-3.5 w-3.5" />
-              2026/27 season
+              {t('home.season')}
             </span>
             <Link
               to="/players"
               className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[11px] font-semibold text-slate-300 transition hover:border-accent/25 hover:text-accent"
             >
-              Player data
+              {t('analytics.playerData')}
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </>
@@ -91,10 +93,10 @@ export function AnalyticsPage() {
 
       <FadeIn>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <StatTile label="Goals tracked" value={totalGoals()} hint={`${matches.length} fixtures`} icon={Goal} tone="accent" />
-          <StatTile label="Goals / match" value={avgGoals.toFixed(2)} hint="league average" icon={TrendingUp} tone="accent" />
-          <StatTile label="Expected goals" value={avgXG.toFixed(2)} hint="xG / match" icon={Target} tone="blue" />
-          <StatTile label="Cards / match" value={avgCards.toFixed(1)} hint="all competitions" icon={Flame} tone="amber" />
+          <StatTile label={t('analytics.goalsTracked')} value={totalGoals()} hint={t('analytics.fixtures', { count: matches.length })} icon={Goal} tone="accent" />
+          <StatTile label={t('analytics.goalsPerMatch')} value={avgGoals.toFixed(2)} hint={t('analytics.leagueAverage')} icon={TrendingUp} tone="accent" />
+          <StatTile label={t('analytics.expectedGoals')} value={avgXG.toFixed(2)} hint={t('analytics.xgPerMatch')} icon={Target} tone="blue" />
+          <StatTile label={t('analytics.cardsPerMatch')} value={avgCards.toFixed(1)} hint={t('analytics.allCompetitions')} icon={Flame} tone="amber" />
         </div>
       </FadeIn>
 
@@ -103,14 +105,14 @@ export function AnalyticsPage() {
           <div className="card h-full p-4">
             <SectionHeader
               icon={TrendingUp}
-              title="Goals by matchday"
-              subtitle="Actual goals vs expected goals"
-              action={{ label: 'Leagues', to: '/leagues' }}
+              title={t('analytics.goalsByMatchday')}
+              subtitle={t('analytics.goalsVsExpected')}
+              action={{ label: t('nav.leagues'), to: '/leagues' }}
               className="mb-3"
             />
             <div className="h-[290px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={goalsByMatchday} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
+                <AreaChart data={goalsByMatchday.map((entry, index) => ({ ...entry, matchday: t('analytics.matchday', { count: index + 1 }) }))} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
                   <defs>
                     <linearGradient id="goalsFill" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor={chartColors.accent} stopOpacity={0.32} />
@@ -125,31 +127,31 @@ export function AnalyticsPage() {
                   <XAxis dataKey="matchday" tick={axisTickStyle} axisLine={false} tickLine={false} />
                   <YAxis tick={axisTickStyle} axisLine={false} tickLine={false} />
                   <Tooltip contentStyle={chartTooltipStyle} labelStyle={{ color: '#7c8d83' }} />
-                  <Area type="monotone" dataKey="goals" name="Goals" stroke={chartColors.accent} strokeWidth={2.2} fill="url(#goalsFill)" />
-                  <Area type="monotone" dataKey="xG" name="xG" stroke={chartColors.blue} strokeWidth={1.6} fill="url(#xgFill)" />
+                  <Area type="monotone" dataKey="goals" name={t('common.goals')} stroke={chartColors.accent} strokeWidth={2.2} fill="url(#goalsFill)" />
+                  <Area type="monotone" dataKey="xG" name={t('players.xg')} stroke={chartColors.blue} strokeWidth={1.6} fill="url(#xgFill)" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
             <div className="flex items-center gap-4 border-t border-white/[0.05] pt-3 text-[10px] text-muted">
               <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-accent" /> Goals
+                <span className="h-2 w-2 rounded-full bg-accent" /> {t('common.goals')}
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-sky-400" /> Expected goals
+                <span className="h-2 w-2 rounded-full bg-sky-400" /> {t('analytics.expectedGoals')}
               </span>
-              <span className="ml-auto">Peak matchday: MD 8 · 35 goals</span>
+              <span className="ml-auto">{t('analytics.peak')}</span>
             </div>
           </div>
         </FadeIn>
 
         <FadeIn delay={0.06}>
           <div className="card h-full p-4">
-            <SectionHeader icon={Radar} title="Goal sources" subtitle="Share of all goals" className="mb-2" />
+            <SectionHeader icon={Radar} title={t('analytics.goalSources')} subtitle={t('analytics.shareOfGoals')} className="mb-2" />
             <div className="h-[190px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
-                    data={goalDistribution}
+                    data={goalDistribution.map((entry, index) => ({ ...entry, name: t(['analytics.openPlay', 'analytics.setPieces', 'analytics.counterAttacks', 'analytics.penalties'][index]) }))}
                     dataKey="value"
                     nameKey="name"
                     innerRadius={52}
@@ -169,7 +171,7 @@ export function AnalyticsPage() {
               {goalDistribution.map((entry) => (
                 <div key={entry.name} className="flex items-center gap-2 text-[11px]">
                   <span className="h-1.5 w-1.5 rounded-full" style={{ background: entry.color }} />
-                  <span className="flex-1 text-muted">{entry.name}</span>
+                  <span className="flex-1 text-muted">{t(['analytics.openPlay', 'analytics.setPieces', 'analytics.counterAttacks', 'analytics.penalties'][goalDistribution.indexOf(entry)])}</span>
                   <span className="tabular font-semibold text-slate-200">{entry.value}%</span>
                 </div>
               ))}
@@ -181,7 +183,7 @@ export function AnalyticsPage() {
       <div className="grid gap-5 xl:grid-cols-2">
         <FadeIn delay={0.08}>
           <div className="card h-full p-4">
-            <SectionHeader icon={BarChart3} title="Goals per match" subtitle="By competition" className="mb-3" />
+            <SectionHeader icon={BarChart3} title={t('analytics.goalsPerCompetition')} subtitle={t('analytics.byCompetition')} className="mb-3" />
             <div className="h-[260px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={leagueMetrics} layout="vertical" margin={{ top: 0, right: 20, bottom: 0, left: 6 }}>
@@ -196,7 +198,7 @@ export function AnalyticsPage() {
                     width={32}
                   />
                   <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: 'rgba(255,255,255,.03)' }} />
-                  <Bar dataKey="goalsPerMatch" name="Goals / match" radius={[0, 4, 4, 0]} barSize={16}>
+                  <Bar dataKey="goalsPerMatch" name={t('analytics.goalsPerMatch')} radius={[0, 4, 4, 0]} barSize={16}>
                     {leagueMetrics.map((entry, index) => (
                       <Cell key={entry.short} fill={index === 3 ? chartColors.accent : '#2f7d55'} />
                     ))}
@@ -205,9 +207,9 @@ export function AnalyticsPage() {
               </ResponsiveContainer>
             </div>
             <div className="flex items-center justify-between border-t border-white/[0.05] pt-3 text-[10px] text-muted">
-              <span>Bundesliga leads the scoring charts</span>
+              <span>{t('analytics.bundesligaLeads')}</span>
               <span className="flex items-center gap-1 font-semibold text-accent">
-                <Trophy className="h-3 w-3" /> 3.48 / match
+                <Trophy className="h-3 w-3" /> {t('analytics.perMatch')}
               </span>
             </div>
           </div>
@@ -215,7 +217,7 @@ export function AnalyticsPage() {
 
         <FadeIn delay={0.1}>
           <div className="card h-full p-4">
-            <SectionHeader icon={Crosshair} title="xG vs goals" subtitle="Team finishing efficiency" className="mb-3" />
+            <SectionHeader icon={Crosshair} title={t('analytics.xgVsGoals')} subtitle={t('analytics.teamFinishing')} className="mb-3" />
             <div className="h-[260px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <ScatterChart margin={{ top: 8, right: 12, bottom: 0, left: -18 }}>
@@ -223,7 +225,7 @@ export function AnalyticsPage() {
                   <XAxis
                     type="number"
                     dataKey="xG"
-                    name="xG"
+                    name={t('players.xg')}
                     tick={axisTickStyle}
                     axisLine={false}
                     tickLine={false}
@@ -232,7 +234,7 @@ export function AnalyticsPage() {
                   <YAxis
                     type="number"
                     dataKey="goals"
-                    name="Goals"
+                    name={t('common.goals')}
                     tick={axisTickStyle}
                     axisLine={false}
                     tickLine={false}
@@ -240,7 +242,7 @@ export function AnalyticsPage() {
                   />
                   <ZAxis type="number" dataKey="shots" range={[60, 220]} />
                   <Tooltip contentStyle={chartTooltipStyle} cursor={{ strokeDasharray: '3 3', stroke: '#3ddc84' }} />
-                  <Scatter name="Teams" data={scatterData} fill={chartColors.accent} fillOpacity={0.72} />
+                  <Scatter name={t('common.clubs')} data={scatterData} fill={chartColors.accent} fillOpacity={0.72} />
                 </ScatterChart>
               </ResponsiveContainer>
             </div>
@@ -264,9 +266,9 @@ export function AnalyticsPage() {
       <div className="grid gap-5 xl:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)]">
         <FadeIn delay={0.12}>
           <div className="card h-full p-4">
-            <SectionHeader icon={Medal} title="Team of the week" subtitle="Top rated performances" className="mb-2" />
+            <SectionHeader icon={Medal} title={t('analytics.teamOfWeek')} subtitle={t('analytics.topRated')} className="mb-2" />
             <div className="space-y-1">
-              {teamOfTheWeek.map((entry) => {
+              {teamOfTheWeek.map((entry, index) => {
                 const player = getPlayer(entry.playerId)
                 return (
                   <Link
@@ -280,11 +282,11 @@ export function AnalyticsPage() {
                         {player.shortName}
                       </span>
                       <span className="block truncate text-[9px] text-muted">
-                        {getTeam(player.teamId).shortName} · {entry.line}
+                        {getTeam(player.teamId).shortName} · {t(`analytics.weekLine${index + 1}`)}
                       </span>
                     </span>
                     <span className="tabular rounded-md bg-accent/10 px-1.5 py-0.5 text-[10px] font-extrabold text-accent">
-                      {entry.rating.toFixed(1)}
+                      {formatNumber(entry.rating, 1)}
                     </span>
                   </Link>
                 )
@@ -293,9 +295,9 @@ export function AnalyticsPage() {
             <div className="mt-3 flex items-center gap-3 rounded-xl border border-white/[0.05] bg-white/[0.02] p-3">
               <RatingRing rating={9.4} size={44} />
               <div>
-                <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-muted">Player of the week</p>
+                <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-muted">{t('analytics.playerOfWeek')}</p>
                 <p className="mt-0.5 text-[12px] font-semibold text-white">Erling Haaland</p>
-                <p className="text-[9px] text-muted">2 goals · 1 assist</p>
+                <p className="text-[9px] text-muted">{t('analytics.weekLine1')}</p>
               </div>
             </div>
           </div>
@@ -303,7 +305,7 @@ export function AnalyticsPage() {
 
         <FadeIn delay={0.14}>
           <div className="card h-full p-4">
-            <SectionHeader icon={Goal} title="Top scorers" subtitle="Goals and assists combined" action={{ label: 'All players', to: '/players' }} className="mb-3" />
+            <SectionHeader icon={Goal} title={t('analytics.topScorers')} subtitle={t('analytics.goalsAssists')} action={{ label: t('common.allPlayers'), to: '/players' }} className="mb-3" />
             <div className="h-[330px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
@@ -323,17 +325,17 @@ export function AnalyticsPage() {
                     width={86}
                   />
                   <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: 'rgba(255,255,255,.03)' }} />
-                  <Bar dataKey="goals" name="Goals" stackId="a" fill={chartColors.accent} radius={[0, 0, 0, 0]} barSize={13} />
-                  <Bar dataKey="assists" name="Assists" stackId="a" fill={chartColors.blue} radius={[0, 4, 4, 0]} barSize={13} />
+                  <Bar dataKey="goals" name={t('common.goals')} stackId="a" fill={chartColors.accent} radius={[0, 0, 0, 0]} barSize={13} />
+                  <Bar dataKey="assists" name={t('common.assists')} stackId="a" fill={chartColors.blue} radius={[0, 4, 4, 0]} barSize={13} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
             <div className="flex items-center gap-4 border-t border-white/[0.05] pt-3 text-[10px] text-muted">
               <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-accent" /> Goals
+                <span className="h-2 w-2 rounded-full bg-accent" /> {t('common.goals')}
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-sky-400" /> Assists
+                <span className="h-2 w-2 rounded-full bg-sky-400" /> {t('common.assists')}
               </span>
             </div>
           </div>
@@ -343,7 +345,7 @@ export function AnalyticsPage() {
       <div className="grid gap-5 xl:grid-cols-2">
         <FadeIn delay={0.16}>
           <div className="card h-full p-4">
-            <SectionHeader icon={Flame} title="Discipline" subtitle="Cards by competition" className="mb-3" />
+            <SectionHeader icon={Flame} title={t('analytics.discipline')} subtitle={t('analytics.cardsByCompetition')} className="mb-3" />
             <div className="h-[250px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={discipline} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
@@ -351,17 +353,17 @@ export function AnalyticsPage() {
                   <XAxis dataKey="name" tick={{ ...axisTickStyle, fontSize: 9 }} axisLine={false} tickLine={false} />
                   <YAxis tick={axisTickStyle} axisLine={false} tickLine={false} />
                   <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: 'rgba(255,255,255,.03)' }} />
-                  <Bar dataKey="yellow" name="Yellow" fill={chartColors.amber} fillOpacity={0.85} radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="red" name="Red" fill={chartColors.rose} fillOpacity={0.85} radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="yellow" name={t('analytics.yellowCards')} fill={chartColors.amber} fillOpacity={0.85} radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="red" name={t('analytics.redCards')} fill={chartColors.rose} fillOpacity={0.85} radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
             <div className="flex items-center gap-4 border-t border-white/[0.05] pt-3 text-[10px] text-muted">
               <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-amber" /> Yellow cards
+                <span className="h-2 w-2 rounded-full bg-amber" /> {t('analytics.yellowCards')}
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-danger" /> Red cards
+                <span className="h-2 w-2 rounded-full bg-danger" /> {t('analytics.redCards')}
               </span>
             </div>
           </div>
@@ -369,12 +371,12 @@ export function AnalyticsPage() {
 
         <FadeIn delay={0.18}>
           <div className="card h-full p-4">
-            <SectionHeader icon={Target} title="Finish zones" subtitle="Where goals are scored from" className="mb-3" />
+            <SectionHeader icon={Target} title={t('analytics.finishZones')} subtitle={t('analytics.whereGoals')} className="mb-3" />
             <div className="space-y-4 pt-2">
               {finishZones.map((zone, index) => (
                 <div key={zone.zone}>
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-semibold text-slate-300">{zone.zone}</span>
+                    <span className="font-semibold text-slate-300">{t(['analytics.insideBox', 'analytics.outsideBox', 'analytics.sixYardBox', 'analytics.headers'][index])}</span>
                     <span className="tabular font-bold text-white">{zone.goals}</span>
                   </div>
                   <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/[0.06]">
@@ -392,11 +394,10 @@ export function AnalyticsPage() {
             <div className="mt-5 rounded-xl border border-white/[0.05] bg-white/[0.02] p-3">
               <p className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.14em] text-muted">
                 <Sparkles className="h-3 w-3 text-accent" />
-                Insight
+                {t('analytics.insight')}
               </p>
               <p className="mt-1.5 text-[11px] leading-relaxed text-slate-400">
-                {Math.round((finishZones[0].goals / finishZones.reduce((sum, zone) => sum + zone.goals, 0)) * 100)}% of
-                tracked goals are scored from inside the penalty area — the box remains where matches are decided.
+                {t('analytics.insightText', { count: Math.round((finishZones[0].goals / finishZones.reduce((sum, zone) => sum + zone.goals, 0)) * 100) })}
               </p>
             </div>
           </div>

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { motion, useReducedMotion } from 'framer-motion'
 import {
   ArrowUpRight,
@@ -34,8 +35,10 @@ import { MatchCard } from '../components/matches/MatchCard'
 import { ScorerRow } from '../components/players/ScorerRow'
 import { useFootballData } from '../context/FootballDataContext'
 import { easeOut } from '../lib/motion'
+import { formatMatchDateLabel, formatNumber, localizeCountry } from '../lib/utils'
 
 function Hero() {
+  const { t } = useTranslation()
   const { liveMatches, todayMatches, leagues, players, getTeam, getLeague } = useFootballData()
   const featured = liveMatches[0] ?? todayMatches[0]
   if (!featured) {
@@ -55,20 +58,19 @@ function Hero() {
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-70" />
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-accent" />
               </span>
-              Matchday 16 · Live now
+              {t('home.kicker')}
             </span>
             <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.16em] text-muted">
-              2026/27 season
+              {t('home.season')}
             </span>
           </div>
 
           <h1 className="mt-4 font-display text-[34px] font-extrabold leading-[1.02] tracking-[-0.04em] text-white sm:text-5xl">
-            Welcome to{' '}
+            {t('home.welcome')}{' '}
             <span className="text-accent">FOOTLY</span>
           </h1>
           <p className="mt-3 max-w-lg text-sm leading-relaxed text-slate-400 sm:text-[15px]">
-            Live scores, match centres, tables and deep performance analytics. The whole football world,
-            sharpened into one focused interface.
+            {t('home.hero')}
           </p>
 
           <div className="mt-6 flex flex-wrap items-center gap-2.5">
@@ -77,23 +79,23 @@ function Hero() {
               className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-[12px] font-bold text-ink transition hover:bg-accentStrong"
             >
               <Radio className="h-4 w-4" />
-              Explore live matches
+              {t('home.exploreLive')}
             </Link>
             <Link
               to="/analytics"
               className="inline-flex items-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.035] px-4 py-2.5 text-[12px] font-semibold text-slate-200 transition hover:border-white/20 hover:bg-white/[0.06]"
             >
               <BarChart3 className="h-4 w-4 text-accent" />
-              Analytics hub
+              {t('common.analyticsHub')}
             </Link>
           </div>
 
           <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-white/[0.07] pt-5">
             {[
-              { label: 'Live now', value: liveMatches.length },
-              { label: 'Today’s games', value: todayMatches.length },
-              { label: 'Competitions', value: leagues.length },
-              { label: 'Players tracked', value: players.length },
+              { label: t('home.liveNow'), value: liveMatches.length },
+              { label: t('home.todayGames'), value: todayMatches.length },
+              { label: t('home.competitions'), value: leagues.length },
+              { label: t('home.playersTracked'), value: players.length },
             ].map((stat, index) => (
               <div key={stat.label} className="flex items-center gap-4">
                 {index > 0 && <span className="hidden h-7 w-px bg-white/[0.07] sm:block" />}
@@ -116,14 +118,14 @@ function Hero() {
         >
           <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-panelAlt p-4 shadow-card transition-shadow duration-500 hover:shadow-[0_24px_60px_-30px_rgba(61,220,132,0.35)] sm:p-5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-muted">Featured match</span>
+              <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-muted">{t('home.featuredMatch')}</span>
               <LivePill match={featured} />
             </div>
 
             <div className="mt-3 flex items-center justify-between gap-2">
               <LeagueBadge league={league} />
               <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted">
-                {featured.time} ? {featured.dateLabel}
+                {featured.time} · {formatMatchDateLabel(featured.dateLabel)}
               </span>
             </div>
 
@@ -150,14 +152,14 @@ function Hero() {
 
             <div className="mt-5 grid grid-cols-3 gap-2 rounded-xl border border-white/[0.06] bg-white/[0.025] p-2.5">
               {[
-                { label: 'Possession', home: `${featured.stats.possession[0]}%`, away: `${featured.stats.possession[1]}%` },
-                { label: 'Shots', home: featured.stats.shots[0], away: featured.stats.shots[1] },
-                { label: 'xG', home: featured.stats.xG[0].toFixed(1), away: featured.stats.xG[1].toFixed(1) },
+                { label: t('home.possession'), home: `${featured.stats.possession[0]}%`, away: `${featured.stats.possession[1]}%` },
+                { label: t('home.shots'), home: featured.stats.shots[0], away: featured.stats.shots[1] },
+                { label: t('players.xg'), home: formatNumber(featured.stats.xG[0], 1), away: formatNumber(featured.stats.xG[1], 1) },
               ].map((item) => (
                 <div key={item.label} className="text-center">
                   <div className="text-[8px] font-bold uppercase tracking-[0.14em] text-muted">{item.label}</div>
                   <div className="tabular mt-1 text-[11px] font-bold text-slate-200">
-                    {item.home} <span className="text-muted/50">?</span> {item.away}
+                    {item.home} <span className="text-muted/50">–</span> {item.away}
                   </div>
                 </div>
               ))}
@@ -167,7 +169,7 @@ function Hero() {
               to={`/matches/${featured.id}`}
               className="mt-4 flex items-center justify-center gap-1.5 rounded-xl bg-accent py-2.5 text-[11px] font-bold uppercase tracking-[0.12em] text-ink transition hover:bg-accentStrong active:scale-[0.99]"
             >
-              Open match centre
+              {t('common.openMatch')}
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -178,13 +180,14 @@ function Hero() {
 }
 
 function PopularLeaguesPanel() {
+  const { t } = useTranslation()
   const { leagues } = useFootballData()
   return (
     <div className="card p-4">
       <SectionHeader
         icon={Trophy}
-        title="Popular leagues"
-        action={{ label: 'All leagues', to: '/leagues' }}
+        title={t('home.popularLeagues')}
+        action={{ label: t('common.allLeagues'), to: '/leagues' }}
         className="mb-2"
       />
       <div className="space-y-0.5">
@@ -205,7 +208,7 @@ function PopularLeaguesPanel() {
                 {league.name}
               </span>
               <span className="block text-[9px] uppercase tracking-[0.12em] text-muted">
-                {league.country} · {league.season}
+                {localizeCountry(league.countryCode, league.country)} · {league.season}
               </span>
             </span>
             <ArrowUpRight className="h-3.5 w-3.5 text-muted transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent" />
@@ -217,13 +220,14 @@ function PopularLeaguesPanel() {
 }
 
 function GoldenBootPanel() {
+  const { t } = useTranslation()
   const { topScorers, getTeam } = useFootballData()
   return (
     <div className="card p-4">
       <SectionHeader
         icon={Goal}
-        title="Golden boot race"
-        action={{ label: 'All players', to: '/players' }}
+        title={t('home.goldenBoot')}
+        action={{ label: t('common.allPlayers'), to: '/players' }}
         className="mb-2"
       />
       <div className="space-y-0.5">
@@ -242,20 +246,24 @@ function GoldenBootPanel() {
 }
 
 function WeekendPulsePanel() {
+  const { t } = useTranslation()
   const { totalGoals } = useFootballData()
-  const data = goalsByMatchday.slice(-8)
+  const data = goalsByMatchday.slice(-8).map((entry) => ({
+    ...entry,
+    matchday: t('analytics.matchday', { count: Number(entry.matchday.replace('MD ', '')) }),
+  }))
   return (
     <div className="card overflow-hidden p-4">
       <div className="flex items-start justify-between">
         <div>
           <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-muted">
             <TrendingUp className="h-3 w-3 text-accent" />
-            Matchday pulse
+            {t('home.matchdayPulse')}
           </p>
-          <p className="mt-1 font-display text-2xl font-extrabold tracking-tight text-white">3.12</p>
-          <p className="text-[10px] text-muted">goals per match this season</p>
+          <p className="mt-1 font-display text-2xl font-extrabold tracking-tight text-white">{formatNumber(3.12, 2)}</p>
+          <p className="text-[10px] text-muted">{t('home.goalsPerMatch')}</p>
         </div>
-        <span className="rounded-md bg-accent/10 px-1.5 py-0.5 text-[9px] font-bold text-accent">+8.4%</span>
+        <span className="rounded-md bg-accent/10 px-1.5 py-0.5 text-[9px] font-bold text-accent">+{formatNumber(8.4, 1)}%</span>
       </div>
       <div className="mt-3 h-[86px] w-full">
         <ResponsiveContainer width="100%" height="100%">
@@ -271,6 +279,7 @@ function WeekendPulsePanel() {
             <Area
               type="monotone"
               dataKey="goals"
+              name={t('common.goals')}
               stroke="#3ddc84"
               strokeWidth={2}
               fill="url(#pulseFill)"
@@ -281,9 +290,9 @@ function WeekendPulsePanel() {
       </div>
       <div className="mt-2 grid grid-cols-3 gap-2 border-t border-white/[0.05] pt-3">
         {[
-          { label: 'Total goals', value: totalGoals() },
-          { label: 'Avg xG', value: '2.9' },
-          { label: 'Open play', value: '58%' },
+          { label: t('home.totalGoals'), value: totalGoals() },
+          { label: t('home.avgXg'), value: formatNumber(2.9, 1) },
+          { label: t('home.openPlay'), value: '58%' },
         ].map((item) => (
           <div key={item.label} className="text-center">
             <div className="tabular text-[13px] font-extrabold text-white">{item.value}</div>
@@ -298,6 +307,7 @@ function WeekendPulsePanel() {
 }
 
 export function HomePage() {
+  const { t } = useTranslation()
   const { liveMatches, todayMatches, upcomingMatches, finishedMatches, getTeam, getLeague, leagues, teams } = useFootballData()
   const groupedToday = Array.from(
     todayMatches.reduce((map, match) => {
@@ -317,9 +327,9 @@ export function HomePage() {
       <FadeIn delay={0.06}>
         <SectionHeader
           icon={Radio}
-          title="Live matches"
-          subtitle={`${liveMatches.length} games in play right now`}
-          action={{ label: 'Live centre', to: '/live' }}
+          title={t('home.liveMatches')}
+          subtitle={t('home.gamesInPlay', { count: liveMatches.length })}
+          action={{ label: t('common.liveCentre'), to: '/live' }}
         />
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
           {liveMatches.map((match) => (
@@ -344,15 +354,15 @@ export function HomePage() {
                     <CalendarDays className="h-4 w-4" />
                   </span>
                   <div>
-                    <h2 className="font-display text-[17px] font-bold text-white">Today’s matches</h2>
-                    <p className="text-xs text-muted">{todayMatches.length} fixtures across Europe</p>
+                    <h2 className="font-display text-[17px] font-bold text-white">{t('home.todaysMatches')}</h2>
+                    <p className="text-xs text-muted">{t('home.fixturesAcross', { count: todayMatches.length })}</p>
                   </div>
                 </div>
                 <Link
                   to="/matches"
                   className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.14em] text-muted transition hover:text-accent"
                 >
-                  Full schedule
+                  {t('common.fullSchedule')}
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
@@ -366,7 +376,7 @@ export function HomePage() {
                       <div className="flex items-center justify-between px-2 pb-1.5">
                         <LeagueBadge league={league} />
                         <span className="text-[9px] font-semibold uppercase tracking-[0.14em] text-muted">
-                          {leagueMatches.length} {leagueMatches.length === 1 ? 'match' : 'matches'}
+                          {t(leagueMatches.length === 1 ? 'home.match' : 'home.matches', { count: leagueMatches.length })}
                         </span>
                       </div>
                       <div className="space-y-0.5">
@@ -391,9 +401,9 @@ export function HomePage() {
           <Reveal delay={0.06}>
             <SectionHeader
               icon={CalendarDays}
-              title="Upcoming matches"
-              subtitle="The next kick-offs on the calendar"
-              action={{ label: 'View schedule', to: '/matches' }}
+              title={t('home.upcoming')}
+              subtitle={t('home.upcomingSub')}
+              action={{ label: t('home.viewSchedule'), to: '/matches' }}
             />
             <StaggerGroup className="grid gap-3 md:grid-cols-3" stagger={0.07}>
               {upcomingMatches.slice(0, 3).map((match) => (
@@ -417,15 +427,15 @@ export function HomePage() {
                     <Target className="h-4 w-4" />
                   </span>
                   <div>
-                    <h2 className="font-display text-[17px] font-bold text-white">Latest results</h2>
-                    <p className="text-xs text-muted">Full-time scores from today’s earlier games</p>
+                    <h2 className="font-display text-[17px] font-bold text-white">{t('home.latestResults')}</h2>
+                    <p className="text-xs text-muted">{t('home.latestSub')}</p>
                   </div>
                 </div>
                 <Link
                   to="/matches"
                   className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.14em] text-muted transition hover:text-accent"
                 >
-                  All results
+                  {t('home.allResults')}
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
@@ -454,18 +464,17 @@ export function HomePage() {
 
               <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-amber">
                 <Flame className="h-3 w-3" />
-                Pick of the week
+                {t('home.pickOfWeek')}
               </p>
-              <p className="mt-2 font-display text-sm font-bold text-white">El Clásico delivers again</p>
+              <p className="mt-2 font-display text-sm font-bold text-white">{t('home.pickTitle')}</p>
               <p className="mt-1 text-[11px] leading-relaxed text-muted">
-                Real Madrid and Barcelona trade blows at the Bernabéu — two goals, twelve shots and a
-                midfield battle still in the balance.
+                {t('home.pickText')}
               </p>
               <Link
                 to="/matches/m-live-2"
                 className="mt-3 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.14em] text-accent transition hover:text-white"
               >
-                Follow live
+                {t('home.followLive')}
                 <ArrowUpRight className="h-3 w-3" />
               </Link>
             </div>
@@ -476,9 +485,9 @@ export function HomePage() {
       <Reveal delay={0.08}>
         <SectionHeader
           icon={Star}
-          title="League spotlights"
-          subtitle="Jump into the competitions shaping the season"
-          action={{ label: 'All leagues', to: '/leagues' }}
+          title={t('home.leagueSpotlights')}
+          subtitle={t('home.leagueSpotlightsSub')}
+          action={{ label: t('common.allLeagues'), to: '/leagues' }}
         />
         <StaggerGroup className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" stagger={0.06}>
           {leagues.map((league) => (

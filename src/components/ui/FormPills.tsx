@@ -1,4 +1,5 @@
 import type { FormResult } from '../../types'
+import { useTranslation } from 'react-i18next'
 import { cn, formTone } from '../../lib/utils'
 
 export function FormPills({
@@ -10,6 +11,7 @@ export function FormPills({
   size?: 'xs' | 'sm'
   className?: string
 }) {
+  const { t } = useTranslation()
   return (
     <span className={cn('inline-flex items-center gap-1', className)}>
       {form.map((result, index) => (
@@ -21,7 +23,7 @@ export function FormPills({
             formTone(result),
           )}
         >
-          {result}
+          {t(({ W: 'standing.w', D: 'standing.d', L: 'standing.l' } as const)[result])}
         </span>
       ))}
     </span>

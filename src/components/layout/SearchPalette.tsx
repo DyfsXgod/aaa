@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { useTranslation } from 'react-i18next'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowUpRight, CornerDownLeft, Search, Sparkles, X } from 'lucide-react'
 import { useFootballData } from '../../context/FootballDataContext'
-import { cn } from '../../lib/utils'
+import { cn, formatMatchDateLabel, localizeCountry } from '../../lib/utils'
 import { TeamCrest } from '../ui/TeamCrest'
 import { PlayerAvatar } from '../ui/PlayerAvatar'
 
@@ -18,6 +19,7 @@ interface Result {
 }
 
 function useSearchResults(query: string) {
+  const { t } = useTranslation()
   const { leagues, matches, players, teams, getLeague, getTeam } = useFootballData()
   const q = query.trim().toLowerCase()
 
@@ -25,12 +27,12 @@ function useSearchResults(query: string) {
     const groups: { title: string; results: Result[] }[] = []
     if (!q) {
       groups.push({
-        title: 'Quick links',
+        title: t('search.quickLinks'),
         results: [
           {
             key: 'quick-live',
-            label: 'Live match centre',
-            sublabel: 'Scores updating now',
+            label: t('search.liveCentre'),
+            sublabel: t('search.liveSub'),
             to: '/live',
             type: 'Match',
             render: () => (
@@ -41,8 +43,8 @@ function useSearchResults(query: string) {
           },
           {
             key: 'quick-pl',
-            label: 'Premier League',
-            sublabel: 'Standings, fixtures & form',
+            label: t('search.premierLeague'),
+            sublabel: t('search.standingsFixtures'),
             to: '/leagues/premier-league',
             type: 'League',
             render: () => (
@@ -53,8 +55,8 @@ function useSearchResults(query: string) {
           },
           {
             key: 'quick-analytics',
-            label: 'League analytics',
-            sublabel: 'Goals, xG and discipline',
+            label: t('search.leagueAnalytics'),
+            sublabel: t('search.leagueAnalyticsSub'),
             to: '/analytics',
             type: 'League',
             render: () => (
@@ -90,7 +92,7 @@ function useSearchResults(query: string) {
       .map<Result>((player) => ({
         key: `player-${player.id}`,
         label: player.name,
-        sublabel: `${getTeam(player.teamId).shortName} · ${player.position} · ${player.stats.goals} goals`,
+        sublabel: `${getTeam(player.teamId).shortName} · ${t(`position.${player.position}`)} · ${t('matches.goals', { count: player.stats.goals })}`,
         to: `/players/${player.id}`,
         type: 'Player',
         render: () => <PlayerAvatar player={player} size="sm" />,
@@ -102,7 +104,7 @@ function useSearchResults(query: string) {
       .map<Result>((league) => ({
         key: `league-${league.id}`,
         label: league.name,
-        sublabel: `${league.country} · ${league.season}`,
+        sublabel: `${localizeCountry(league.countryCode, league.country)} · ${league.season}`,
         to: `/leagues/${league.id}`,
         type: 'League',
         render: () => (
@@ -128,7 +130,7 @@ function useSearchResults(query: string) {
         return {
           key: `match-${match.id}`,
           label: `${home.shortName} ${match.homeScore} - ${match.awayScore} ${away.shortName}`,
-          sublabel: `${getLeague(match.leagueId).shortName} · ${match.status === 'live' ? `Live ${match.minute}'` : match.dateLabel}`,
+          sublabel: `${getLeague(match.leagueId).shortName} · ${match.status === 'live' ? `${t('status.live')} ${match.minute}'` : formatMatchDateLabel(match.dateLabel)}`,
           to: `/matches/${match.id}`,
           type: 'Match',
           render: () => (
@@ -140,15 +142,16 @@ function useSearchResults(query: string) {
         }
       })
 
-    if (teamResults.length) groups.push({ title: 'Teams', results: teamResults })
-    if (playerResults.length) groups.push({ title: 'Players', results: playerResults })
-    if (leagueResults.length) groups.push({ title: 'Leagues', results: leagueResults })
-    if (matchResults.length) groups.push({ title: 'Matches', results: matchResults })
+    if (teamResults.length) groups.push({ title: t('search.teams'), results: teamResults })
+    if (playerResults.length) groups.push({ title: t('search.players'), results: playerResults })
+    if (leagueResults.length) groups.push({ title: t('search.leagues'), results: leagueResults })
+    if (matchResults.length) groups.push({ title: t('search.matches'), results: matchResults })
     return groups
-  }, [q, leagues, matches, players, teams, getLeague, getTeam])
+  }, [q, leagues, matches, players, teams, getLeague, getTeam, t])
 }
 
 export function SearchPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useTranslation()
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -211,7 +214,7 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
         >
           <button
             type="button"
-            aria-label="Close search"
+            aria-label={t('search.closeAria')}
             onClick={onClose}
             className="absolute inset-0 bg-black/70 backdrop-blur-sm"
           />
@@ -229,15 +232,15 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Search teams, players, leagues, matches…"
+                placeholder={t('search.placeholder')}
                 className="h-14 w-full bg-transparent text-sm text-white outline-none placeholder:text-muted"
-                aria-label="Search FOOTLY"
+                aria-label={t('topbar.searchAria')}
               />
               <button
                 type="button"
                 onClick={onClose}
                 className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-white/5 hover:text-white"
-                aria-label="Close"
+                aria-label={t('search.closeAria')}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -246,8 +249,8 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
             <div className="max-h-[52vh] overflow-y-auto p-2">
               {flat.length === 0 && (
                 <div className="px-4 py-10 text-center">
-                  <p className="text-sm font-semibold text-white">No results for “{query}”</p>
-                  <p className="mt-1 text-xs text-muted">Try a club, player, competition or fixture.</p>
+                  <p className="text-sm font-semibold text-white">{t('search.noResults', { query })}</p>
+                  <p className="mt-1 text-xs text-muted">{t('search.noResultsHint')}</p>
                 </div>
               )}
 
@@ -278,7 +281,7 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
                           <span className="block truncate text-[10px] text-muted">{result.sublabel}</span>
                         </span>
                         <span className="shrink-0 text-[9px] font-bold uppercase tracking-[0.12em] text-muted">
-                          {result.type}
+                          {t(({ Team: 'teams.clubLabel', Player: 'players.player', League: 'common.league', Match: 'search.match' } as const)[result.type])}
                         </span>
                         <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted" />
                       </button>
@@ -290,11 +293,11 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
 
             <div className="flex items-center justify-between border-t border-white/[0.07] px-4 py-2.5 text-[9px] font-medium uppercase tracking-[0.14em] text-muted">
               <span className="flex items-center gap-1.5">
-                <CornerDownLeft className="h-3 w-3" /> Open
+                <CornerDownLeft className="h-3 w-3" /> {t('search.open')}
               </span>
-              <span className="hidden sm:inline">↑ ↓ to navigate</span>
+              <span className="hidden sm:inline">{t('search.navigate')}</span>
               <span className="flex items-center gap-1.5">
-                Esc <span className="text-muted/50">to close</span>
+                {t('search.close')} <span className="text-muted/50">{t('search.toClose')}</span>
               </span>
             </div>
           </motion.div>

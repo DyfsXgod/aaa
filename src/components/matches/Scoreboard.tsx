@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { MapPin } from 'lucide-react'
 import { motion, useReducedMotion } from 'framer-motion'
 import type { ReactNode } from 'react'
 import type { Match } from '../../types'
 import { useFootballData } from '../../context/FootballDataContext'
-import { cn, statusLabel } from '../../lib/utils'
+import { cn, formatMatchDateLabel, statusLabel } from '../../lib/utils'
 import { TeamCrest } from '../ui/TeamCrest'
 import { LeagueBadge } from '../ui/LeagueBadge'
 import { LivePill } from '../ui/LivePill'
@@ -19,6 +20,7 @@ export function Scoreboard({
   actions?: ReactNode
   className?: string
 }) {
+  const { t } = useTranslation()
   const { getTeam, getLeague } = useFootballData()
   const home = getTeam(match.homeTeamId)
   const away = getTeam(match.awayTeamId)
@@ -35,14 +37,14 @@ export function Scoreboard({
       )}
     >
       <h1 className="sr-only">
-        {home.name} vs {away.name} match centre
+        {home.name} {t('common.vs')} {away.name} {t('common.matchCentre')}
       </h1>
       {live && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-accent/70 to-transparent" />}
       <div className="relative flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <LeagueBadge league={league} showCountry />
           <span className="hidden text-[10px] font-semibold uppercase tracking-[0.14em] text-muted sm:inline">
-            {match.dateLabel}
+            {formatMatchDateLabel(match.dateLabel)}
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -63,7 +65,7 @@ export function Scoreboard({
           <span>
             <span className="block font-display text-sm font-bold text-white transition-colors duration-300 group-hover:text-accent sm:text-base">{home.name}</span>
             <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
-              Home
+              {t('common.home')}
             </span>
           </span>
         </Link>
@@ -80,7 +82,7 @@ export function Scoreboard({
           </div>
           {match.halftime && (
             <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
-              HT {match.halftime[0]} - {match.halftime[1]}
+              {t('status.ht')} {match.halftime[0]} - {match.halftime[1]}
             </span>
           )}
           <span className="inline-flex items-center gap-1 text-[10px] text-muted">
@@ -94,7 +96,7 @@ export function Scoreboard({
           <span>
             <span className="block font-display text-sm font-bold text-white transition-colors duration-300 group-hover:text-accent sm:text-base">{away.name}</span>
             <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
-              Away
+              {t('common.away')}
             </span>
           </span>
         </Link>

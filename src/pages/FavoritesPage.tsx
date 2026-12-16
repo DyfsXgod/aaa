@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import {
   ArrowUpRight,
   BarChart3,
@@ -19,6 +20,7 @@ import { TeamCard } from '../components/teams/TeamCard'
 import { MatchRow } from '../components/matches/MatchRow'
 
 export function FavoritesPage() {
+  const { t } = useTranslation()
   const { teamIds, matchIds, favoriteCount, clearAll } = useFavorites()
   const { teams, matches, getTeam } = useFootballData()
   const favoriteTeams = teamIds.filter((id) => teams.some((team) => team.id === id)).map(getTeam)
@@ -30,9 +32,9 @@ export function FavoritesPage() {
   return (
     <div className="space-y-8">
       <PageHeader
-        eyebrow="Your space"
-        title="Favorites"
-        description="The clubs and matches you follow, kept together. Your selections are stored locally in this browser for the demo."
+        eyebrow={t('nav.yourSpace')}
+        title={t('favorites.title')}
+        description={t('favorites.description')}
         actions={
           <>
             <Link
@@ -40,7 +42,7 @@ export function FavoritesPage() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[11px] font-semibold text-slate-300 transition hover:border-accent/25 hover:text-accent"
             >
               <Users className="h-3.5 w-3.5" />
-              Browse clubs
+              {t('favorites.browseClubs')}
             </Link>
             {favoriteCount > 0 && (
               <button
@@ -49,7 +51,7 @@ export function FavoritesPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-danger/20 bg-danger/[0.06] px-3 py-2 text-[11px] font-semibold text-danger transition hover:bg-danger/10"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                Clear all
+                {t('favorites.clearAll')}
               </button>
             )}
           </>
@@ -59,9 +61,9 @@ export function FavoritesPage() {
       <FadeIn>
         <div className="grid gap-3 sm:grid-cols-3">
           {[
-            { label: 'Followed clubs', value: favoriteTeams.length, icon: Users },
-            { label: 'Saved matches', value: favoriteMatches.length, icon: CalendarDays },
-            { label: 'Live right now', value: liveCount, icon: Star },
+            { label: t('favorites.followedClubs'), value: favoriteTeams.length, icon: Users },
+            { label: t('favorites.savedMatches'), value: favoriteMatches.length, icon: CalendarDays },
+            { label: t('favorites.liveNow'), value: liveCount, icon: Star },
           ].map((stat) => {
             const Icon = stat.icon
             return (
@@ -82,9 +84,9 @@ export function FavoritesPage() {
       <FadeIn delay={0.04}>
         <SectionHeader
           icon={Users}
-          title="Followed clubs"
-          subtitle="Clubs pinned across FOOTLY"
-          action={{ label: 'Add a club', to: '/teams' }}
+          title={t('favorites.followedClubs')}
+          subtitle={t('favorites.followedClubsSub')}
+          action={{ label: t('favorites.addClub'), to: '/teams' }}
         />
         {favoriteTeams.length > 0 ? (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
@@ -95,9 +97,9 @@ export function FavoritesPage() {
         ) : (
           <EmptyState
             icon={Users}
-            title="No clubs followed yet"
-            description="Follow a club from its profile page and it will be pinned here and in the sidebar."
-            action={{ label: 'Explore teams', to: '/teams' }}
+            title={t('favorites.noClubs')}
+            description={t('favorites.noClubsText')}
+            action={{ label: t('favorites.exploreTeams'), to: '/teams' }}
           />
         )}
       </FadeIn>
@@ -107,15 +109,15 @@ export function FavoritesPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.05] px-4 py-4">
             <SectionHeader
               icon={CalendarDays}
-              title="Saved matches"
-              subtitle={`${favoriteMatches.length} fixtures on your watchlist`}
+              title={t('favorites.savedMatches')}
+              subtitle={t('favorites.savedMatchesSub', { count: favoriteMatches.length })}
               className="mb-0"
             />
             <Link
               to="/matches"
               className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.14em] text-muted transition hover:text-accent"
             >
-              All matches
+              {t('common.allMatches')}
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -127,13 +129,13 @@ export function FavoritesPage() {
             </div>
           ) : (
             <div className="px-4 py-10 text-center">
-              <p className="text-sm font-semibold text-white">Your match watchlist is empty</p>
-              <p className="mt-1 text-xs text-muted">Open a match and tap the star to save it here.</p>
+              <p className="text-sm font-semibold text-white">{t('favorites.noMatches')}</p>
+              <p className="mt-1 text-xs text-muted">{t('favorites.noMatchesText')}</p>
               <Link
                 to="/matches"
                 className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-bold text-ink transition hover:bg-accentStrong"
               >
-                Browse matches
+                {t('favorites.browseMatches')}
               </Link>
             </div>
           )}
@@ -141,25 +143,25 @@ export function FavoritesPage() {
       </FadeIn>
 
       <FadeIn delay={0.12}>
-        <SectionHeader icon={Star} title="Keep exploring" subtitle="More ways into the football world" />
+        <SectionHeader icon={Star} title={t('favorites.keepExploring')} subtitle={t('favorites.keepExploringSub')} />
         <div className="grid gap-3 md:grid-cols-3">
           {[
             {
               to: '/leagues',
-              label: 'Competitions',
-              description: 'Tables, form and league leaders',
+              label: t('favorites.competitions'),
+              description: t('favorites.competitionsSub'),
               icon: Trophy,
             },
             {
               to: '/players',
-              label: 'Player database',
-              description: 'Goals, assists and player profiles',
+              label: t('favorites.playerDatabase'),
+              description: t('favorites.playerDatabaseSub'),
               icon: UserRound,
             },
             {
               to: '/analytics',
-              label: 'Analytics hub',
-              description: 'Goals, xG and discipline trends',
+              label: t('favorites.analyticsHub'),
+              description: t('favorites.analyticsHubSub'),
               icon: BarChart3,
             },
           ].map((item) => {

@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'framer-motion'
-import { cn } from '../../lib/utils'
+import { cn, formatNumber } from '../../lib/utils'
 import { easeOut } from '../../lib/motion'
 
 export function RatingRing({
@@ -39,7 +39,7 @@ export function RatingRing({
       </svg>
       <span className="absolute inset-0 grid place-items-center">
         <span className="font-display font-extrabold tracking-tight text-white" style={{ fontSize: size * 0.29 }}>
-          {rating.toFixed(1)}
+          {formatNumber(rating, 1)}
         </span>
       </span>
     </span>

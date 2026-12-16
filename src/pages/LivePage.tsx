@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import {
   Activity,
@@ -29,6 +30,7 @@ import { MatchTimeline } from '../components/matches/MatchTimeline'
 import { StandingTable } from '../components/leagues/StandingTable'
 
 export function LivePage() {
+  const { t } = useTranslation()
   const [leagueFilter, setLeagueFilter] = useState('all')
   const { getLeague, getTeam, leagues, liveMatches, standings, todayMatches } = useFootballData()
   const { isMatchFavorite, toggleMatch } = useFavorites()
@@ -43,7 +45,7 @@ export function LivePage() {
   const redCards = liveMatches.reduce((total, match) => total + match.stats.redCards[0] + match.stats.redCards[1], 0)
 
   const leagueOptions = [
-    { value: 'all', label: 'All competitions', count: liveMatches.length },
+    { value: 'all', label: t('common.allCompetitions'), count: liveMatches.length },
     ...leagues
       .filter((league) => liveMatches.some((match) => match.leagueId === league.id))
       .map((league) => ({
@@ -56,9 +58,9 @@ export function LivePage() {
   return (
     <div className="space-y-8">
       <PageHeader
-        eyebrow="Live now"
-        title="Live centre"
-        description="Every match in play, updating in real time. Scan the scores, open a match centre and follow the key moments."
+        eyebrow={t('live.kicker')}
+        title={t('live.title')}
+        description={t('live.description')}
         actions={
           <>
             <span className="inline-flex items-center gap-2 rounded-xl border border-accent/20 bg-accent/[0.07] px-3 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-accent">
@@ -66,13 +68,13 @@ export function LivePage() {
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-70" />
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-accent" />
               </span>
-              Demo feed active
+              {t('live.demoFeed')}
             </span>
             <Link
               to="/matches"
               className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[11px] font-semibold text-slate-300 transition hover:border-white/15 hover:text-white"
             >
-              Full schedule
+              {t('common.fullSchedule')}
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </>
@@ -81,10 +83,10 @@ export function LivePage() {
 
       <Reveal>
         <StaggerGroup className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" stagger={0.06}>
-          <StaggerItem><StatTile label="Matches live" value={liveMatches.length} hint="across Europe" icon={Radio} tone="accent" /></StaggerItem>
-          <StaggerItem><StatTile label="Goals in play" value={liveGoals} hint="and counting" icon={Goal} tone="accent" /></StaggerItem>
-          <StaggerItem><StatTile label="Combined xG" value={liveXG.toFixed(1)} hint="expected goals" icon={Target} tone="blue" /></StaggerItem>
-          <StaggerItem><StatTile label="Red cards" value={redCards} hint="this evening" icon={Square} tone="rose" /></StaggerItem>
+          <StaggerItem><StatTile label={t('live.matchesLive')} value={liveMatches.length} hint={t('live.acrossEurope')} icon={Radio} tone="accent" /></StaggerItem>
+          <StaggerItem><StatTile label={t('live.goalsInPlay')} value={liveGoals} hint={t('live.andCounting')} icon={Goal} tone="accent" /></StaggerItem>
+          <StaggerItem><StatTile label={t('live.combinedXg')} value={liveXG.toFixed(1)} hint={t('live.expectedGoals')} icon={Target} tone="blue" /></StaggerItem>
+          <StaggerItem><StatTile label={t('live.redCards')} value={redCards} hint={t('live.thisEvening')} icon={Square} tone="rose" /></StaggerItem>
         </StaggerGroup>
       </Reveal>
 
@@ -93,7 +95,7 @@ export function LivePage() {
           <FilterChips options={leagueOptions} value={leagueFilter} onChange={setLeagueFilter} />
           <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
             <Clock3 className="h-3 w-3" />
-            Updated just now
+            {t('live.updatedJustNow')}
           </span>
         </div>
       </FadeIn>
@@ -112,9 +114,9 @@ export function LivePage() {
         <FadeIn delay={0.12}>
           <SectionHeader
             icon={Activity}
-            title="Match centre spotlight"
-            subtitle={`${getTeam(spotlight.homeTeamId).name} vs ${getTeam(spotlight.awayTeamId).name}`}
-            action={{ label: 'Open full match', to: `/matches/${spotlight.id}` }}
+            title={t('live.spotlight')}
+            subtitle={`${getTeam(spotlight.homeTeamId).name} ${t('common.vs')} ${getTeam(spotlight.awayTeamId).name}`}
+            action={{ label: t('common.openFullMatch'), to: `/matches/${spotlight.id}` }}
           />
           <Scoreboard
             match={spotlight}
@@ -130,30 +132,30 @@ export function LivePage() {
                 )}
               >
                 <Star className={cn('h-3 w-3', favorite && 'fill-current')} />
-                {favorite ? 'Saved' : 'Save match'}
+                {favorite ? t('common.saved') : t('live.saveMatch')}
               </button>
             }
           />
 
           <div className="mt-4 grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
             <div className="card p-4 sm:p-5">
-              <h3 className="mb-4 font-display text-sm font-bold text-white">Key events</h3>
+              <h3 className="mb-4 font-display text-sm font-bold text-white">{t('live.keyEvents')}</h3>
               <MatchTimeline match={spotlight} limit={6} />
             </div>
             <div className="card p-4 sm:p-5">
-              <h3 className="mb-4 font-display text-sm font-bold text-white">Match stats</h3>
+              <h3 className="mb-4 font-display text-sm font-bold text-white">{t('live.matchStats')}</h3>
               <div className="space-y-4">
-                <StatBar label="Possession" home={spotlight.stats.possession[0]} away={spotlight.stats.possession[1]} suffix="%" />
-                <StatBar label="Shots" home={spotlight.stats.shots[0]} away={spotlight.stats.shots[1]} />
-                <StatBar label="On target" home={spotlight.stats.shotsOnTarget[0]} away={spotlight.stats.shotsOnTarget[1]} />
-                <StatBar label="Expected goals" home={spotlight.stats.xG[0]} away={spotlight.stats.xG[1]} decimals={1} />
-                <StatBar label="Corners" home={spotlight.stats.corners[0]} away={spotlight.stats.corners[1]} />
+                <StatBar label={t('matchDetail.possession')} home={spotlight.stats.possession[0]} away={spotlight.stats.possession[1]} suffix="%" />
+                <StatBar label={t('matchDetail.shots')} home={spotlight.stats.shots[0]} away={spotlight.stats.shots[1]} />
+                <StatBar label={t('matchDetail.shotsOnTarget')} home={spotlight.stats.shotsOnTarget[0]} away={spotlight.stats.shotsOnTarget[1]} />
+                <StatBar label={t('matchDetail.expectedGoals')} home={spotlight.stats.xG[0]} away={spotlight.stats.xG[1]} decimals={1} />
+                <StatBar label={t('matchDetail.corners')} home={spotlight.stats.corners[0]} away={spotlight.stats.corners[1]} />
               </div>
               <Link
                 to={`/matches/${spotlight.id}`}
                 className="mt-5 flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] py-2.5 text-[11px] font-semibold text-slate-300 transition hover:border-accent/25 hover:text-accent"
               >
-                Full stats
+                {t('live.fullStats')}
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </Link>
             </div>
@@ -166,8 +168,8 @@ export function LivePage() {
           <div className="card h-full p-4">
             <SectionHeader
               icon={CalendarDays}
-              title="On deck today"
-              action={{ label: 'Schedule', to: '/matches' }}
+              title={t('live.onDeck')}
+              action={{ label: t('common.schedule'), to: '/matches' }}
               className="mb-2"
             />
             <div className="space-y-1">
@@ -185,7 +187,7 @@ export function LivePage() {
                     <span className="flex min-w-0 flex-1 items-center gap-2">
                       <TeamCrest team={home} size="xs" />
                       <span className="truncate text-[12px] font-medium text-slate-300">{home.shortName}</span>
-                      <span className="text-[9px] text-muted">vs</span>
+                      <span className="text-[9px] text-muted">{t('common.vs')}</span>
                       <span className="truncate text-[12px] font-medium text-slate-300">{away.shortName}</span>
                       <TeamCrest team={away} size="xs" />
                     </span>
@@ -203,9 +205,9 @@ export function LivePage() {
           <div className="card h-full p-4">
             <SectionHeader
               icon={Radio}
-              title="Live table"
-              subtitle="Premier League"
-              action={{ label: 'Full table', to: '/leagues/premier-league' }}
+              title={t('live.liveTable')}
+              subtitle={getLeague('premier-league').name}
+              action={{ label: t('common.fullTable'), to: '/leagues/premier-league' }}
               className="mb-2"
             />
             <StandingTable rows={(standings['premier-league'] ?? []).slice(0, 5)} compact />
@@ -214,7 +216,7 @@ export function LivePage() {
               className="mt-3 flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] py-2.5 text-[11px] font-semibold text-slate-300 transition hover:border-accent/25 hover:text-accent"
             >
               <LeagueBadge league={getLeague('premier-league')} />
-              Open competition
+              {t('common.openCompetition')}
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>

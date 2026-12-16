@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { LucideIcon } from 'lucide-react'
 import { animate, useInView, useReducedMotion } from 'framer-motion'
-import { cn } from '../../lib/utils'
+import { cn, formatNumber } from '../../lib/utils'
 
 interface StatTileProps {
   label: string
@@ -21,6 +22,7 @@ const tones = {
 }
 
 export function StatTile({ label, value, hint, icon: Icon, tone = 'neutral', className }: StatTileProps) {
+  useTranslation()
   const ref = useRef<HTMLDivElement>(null)
   const inView = useInView(ref, { once: true, margin: '-20px' })
   const reduce = useReducedMotion()
@@ -47,7 +49,7 @@ export function StatTile({ label, value, hint, icon: Icon, tone = 'neutral', cla
   }, [inView, isNumeric, numeric, reduce, value, decimals])
 
   const rendered = isNumeric
-    ? Number(display).toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+    ? formatNumber(Number(display), decimals)
     : display
 
   return (

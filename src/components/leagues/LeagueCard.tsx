@@ -1,10 +1,13 @@
 import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { ArrowUpRight, Trophy } from 'lucide-react'
 import type { League } from '../../types'
 import { useFootballData } from '../../context/FootballDataContext'
+import { localizeCountry } from '../../lib/utils'
 import { TiltCard } from '../ui/TiltCard'
 
 export function LeagueCard({ league, teamCount }: { league: League; teamCount?: number }) {
+  const { t } = useTranslation()
   const { teams } = useFootballData()
   const count = teamCount ?? teams.filter((team) => team.leagueId === league.id).length
 
@@ -34,14 +37,14 @@ export function LeagueCard({ league, teamCount }: { league: League; teamCount?: 
         <h3 className="font-display text-lg font-extrabold leading-tight tracking-tight text-white transition-colors duration-300 group-hover:text-accent">{league.name}</h3>
         <p className="mt-1 flex items-center gap-1.5 text-[11px] font-medium text-muted">
           <Trophy className="h-3 w-3" />
-          {league.season} · {count} clubs
+          {league.season} · {t('common.clubs', { count })}
         </p>
       </div>
 
       <div className="relative mt-auto flex items-center justify-between border-t border-white/[0.06] pt-3">
-        <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">{league.country}</span>
+        <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">{localizeCountry(league.countryCode, league.country)}</span>
         <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-300 transition-colors duration-300 group-hover:text-accent">
-          Explore
+          {t('common.explore')}
           <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
         </span>
       </div>

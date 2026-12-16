@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import { getLeagues, getMatches, getStandings, getTeams } from '../api/football'
+import i18n from '../i18n'
 import {
   leagues as demoLeagues,
   matches as demoMatches,
@@ -51,7 +52,7 @@ const FootballDataContext = createContext<FootballDataContextValue | null>(null)
 
 function messageFromError(error: unknown): string {
   if (error instanceof Error && error.message) return error.message
-  return 'Failed to load data'
+  return i18n.t('errors.loadFailed')
 }
 
 function isAbortError(error: unknown): boolean {
@@ -155,7 +156,7 @@ export function FootballDataProvider({ children }: { children: ReactNode }) {
       if (standingsFailureCount > 0) {
         nextErrors.standings =
           standingsSuccessCount > 0
-            ? 'Some standings could not be loaded'
+            ? i18n.t('errors.standingsFailed')
             : messageFromError(
                 (standingsResults.find((r) => r.status === 'rejected') as PromiseRejectedResult | undefined)?.reason,
               )
@@ -177,7 +178,7 @@ export function FootballDataProvider({ children }: { children: ReactNode }) {
 
       const usedDemoFallback = !leaguesData || !teamsData || !matchesData || !standingsData
       if (!anySuccess) {
-        setError('Live API unavailable. Showing demo data.')
+        setError(i18n.t('errors.liveUnavailable'))
         setSource('demo')
         // keep demo defaults already in state
         setLeagues(demoLeagues)
@@ -186,7 +187,7 @@ export function FootballDataProvider({ children }: { children: ReactNode }) {
         setStandings(demoStandings)
       } else {
         setSource(usedDemoFallback ? 'mixed' : 'api')
-        setError(anyFailure ? 'Some live data could not be loaded. Showing demo fallback where needed.' : null)
+        setError(anyFailure ? i18n.t('errors.livePartial') : null)
         if (!leaguesData) setLeagues(demoLeagues)
         if (!teamsData) setTeams(demoTeams)
         if (!matchesData) setMatches(demoMatches)

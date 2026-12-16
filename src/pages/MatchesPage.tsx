@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, CalendarDays, Clock3, Filter, MapPin, Radio, Star } from 'lucide-react'
 import { useFootballData } from '../context/FootballDataContext'
-import { cn } from '../lib/utils'
+import { cn, formatMatchDateLabel, localizeCountry } from '../lib/utils'
 import { PageHeader } from '../components/ui/PageHeader'
 import { FilterChips } from '../components/ui/FilterChips'
 import { EmptyState } from '../components/ui/EmptyState'
@@ -11,13 +12,14 @@ import { LeagueBadge } from '../components/ui/LeagueBadge'
 import { MatchRow } from '../components/matches/MatchRow'
 
 const statusOptions = [
-  { value: 'all', label: 'All matches' },
-  { value: 'live', label: 'Live' },
-  { value: 'scheduled', label: 'Scheduled' },
-  { value: 'finished', label: 'Results' },
+  { value: 'all', key: 'matches.allMatches' },
+  { value: 'live', key: 'matches.live' },
+  { value: 'scheduled', key: 'matches.scheduled' },
+  { value: 'finished', key: 'matches.results' },
 ]
 
 export function MatchesPage() {
+  const { t, i18n } = useTranslation()
   const { getLeague, leagues, matches } = useFootballData()
   const dates = useMemo(() => {
     const order: string[] = []
@@ -52,7 +54,7 @@ export function MatchesPage() {
   )
 
   const leagueOptions = [
-    { value: 'all', label: 'All leagues', count: dateMatches.length },
+    { value: 'all', label: t('common.allLeagues'), count: dateMatches.length },
     ...leagues
       .filter((league) => dateMatches.some((match) => match.leagueId === league.id))
       .map((league) => ({
@@ -69,21 +71,21 @@ export function MatchesPage() {
   return (
     <div className="space-y-8">
       <PageHeader
-        eyebrow="Fixtures & results"
-        title="Matches"
-        description="Every fixture on the calendar, grouped by competition. Filter by day, status or league and jump straight into a match centre."
+        eyebrow={t('matches.kicker')}
+        title={t('matches.title')}
+        description={t('matches.description')}
         actions={
           <>
             <span className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[11px] font-semibold text-slate-300">
               <MapPin className="h-3.5 w-3.5 text-muted" />
-              Demo timezone · CET
+              {t('matches.demoTz')}
             </span>
             <Link
               to="/favorites"
               className="inline-flex items-center gap-1.5 rounded-xl border border-amber/20 bg-amber/[0.06] px-3 py-2 text-[11px] font-semibold text-amber transition hover:bg-amber/10"
             >
               <Star className="h-3.5 w-3.5" />
-              Following
+              {t('matches.following')}
             </Link>
           </>
         }
@@ -117,7 +119,7 @@ export function MatchesPage() {
                     )}
                   >
                     <CalendarDays className="h-3 w-3" />
-                    {label}
+                    {formatMatchDateLabel(label)}
                   </span>
                   <span className="mt-1.5 flex items-baseline justify-between gap-2">
                     <span
@@ -126,7 +128,7 @@ export function MatchesPage() {
                         active ? 'text-white' : 'text-slate-300 group-hover:text-white',
                       )}
                     >
-                      {dayMatches.length} fixtures
+                      {t('matches.fixtures', { count: dayMatches.length })}
                     </span>
                     {liveCount > 0 && (
                       <span className="flex items-center gap-1 text-[9px] font-bold text-accent">
@@ -147,16 +149,16 @@ export function MatchesPage() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.14em] text-muted">
               <Filter className="h-3.5 w-3.5" />
-              Filter
+              {t('common.filter')}
             </div>
-            <FilterChips options={statusOptions} value={status} onChange={setStatus} />
+              <FilterChips options={statusOptions.map((option) => ({ value: option.value, label: t(option.key) }))} value={status} onChange={setStatus} />
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <FilterChips options={leagueOptions} value={leagueId} onChange={setLeagueId} />
+            <FilterChips options={leagueOptions.map((option) => ({ ...option, label: option.value === 'all' ? t('common.allLeagues') : option.label }))} value={leagueId} onChange={setLeagueId} />
             <span className="hidden h-5 w-px bg-white/[0.07] xl:block" />
             <span className="hidden items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted xl:flex">
               <Clock3 className="h-3 w-3" />
-              {filtered.length} shown · {totalGoals} goals
+              {t('matches.shown', { count: filtered.length, goals: totalGoals })}
             </span>
           </div>
         </div>
@@ -166,8 +168,8 @@ export function MatchesPage() {
         <FadeIn delay={0.08}>
           <EmptyState
             icon={CalendarDays}
-            title="No matches for these filters"
-            description="There are no fixtures matching this day and status combination. Try another day or reset the filters."
+            title={t('matches.empty')}
+            description={t('matches.emptyText')}
           >
             <button
               type="button"
@@ -177,7 +179,7 @@ export function MatchesPage() {
               }}
               className="mt-5 inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-accent/30 hover:text-accent"
             >
-              Reset filters
+              {t('common.reset')}
             </button>
           </EmptyState>
         </FadeIn>
@@ -207,18 +209,18 @@ export function MatchesPage() {
                           {league.name}
                         </Link>
                         <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-muted">
-                          {league.country} · {league.season}
+                          {localizeCountry(league.countryCode, league.country)} · {league.season}
                         </p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted">
-                        {goals} goals
+                        {t('matches.goals', { count: goals })}
                       </span>
                       <Link
                         to={`/leagues/${league.id}`}
                         className="grid h-7 w-7 place-items-center rounded-lg text-muted transition hover:bg-white/5 hover:text-accent"
-                        aria-label={`Open ${league.name}`}
+                        aria-label={t('common.openLeague') + ' ' + league.name}
                       >
                         <ArrowUpRight className="h-3.5 w-3.5" />
                       </Link>
@@ -244,10 +246,9 @@ export function MatchesPage() {
                 <Radio className="h-4 w-4" />
               </span>
               <div>
-                <p className="font-display text-sm font-bold text-white">Prefer the live experience?</p>
+                <p className="font-display text-sm font-bold text-white">{t('matches.preferLive')}</p>
                 <p className="mt-1 max-w-lg text-[11px] leading-relaxed text-muted">
-                  The live centre keeps scores, key events and momentum in one place while matches are in
-                  play.
+                  {t('matches.preferLiveText')}
                 </p>
               </div>
             </div>
@@ -255,7 +256,7 @@ export function MatchesPage() {
               to="/live"
               className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-[11px] font-bold text-ink transition hover:bg-accentStrong"
             >
-              Open live centre
+              {t('matches.openLiveCentre')}
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>

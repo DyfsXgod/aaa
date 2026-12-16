@@ -1,5 +1,5 @@
 import type { League } from '../../types'
-import { cn } from '../../lib/utils'
+import { cn, localizeCountry } from '../../lib/utils'
 
 export function LeagueBadge({
   league,
@@ -19,7 +19,7 @@ export function LeagueBadge({
     >
       <span className="h-1.5 w-1.5 rounded-full" style={{ background: league.accent }} />
       {league.shortName}
-      {showCountry && <span className="text-muted">· {league.country}</span>}
+      {showCountry && <span className="text-muted">· {localizeCountry(league.countryCode, league.country)}</span>}
     </span>
   )
 }
