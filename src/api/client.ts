@@ -1,16 +1,16 @@
-﻿export interface ApiEnvelope<T> {
+﻿import i18n from '../i18n'
+import { resolveApiBaseUrl } from './baseUrl'
+
+export interface ApiEnvelope<T> {
   data: T;
 }
 
-const DEFAULT_API_URL = "http://localhost:4000";
-
-function trimTrailingSlash(value: string): string {
-  return value.replace(/\/+$/, "");
-}
-
 export function getApiBaseUrl(): string {
-  const envUrl = (import.meta.env.VITE_API_URL as string | undefined)?.trim();
-  return trimTrailingSlash(envUrl && envUrl.length > 0 ? envUrl : DEFAULT_API_URL);
+  return resolveApiBaseUrl({
+    VITE_API_URL: import.meta.env.VITE_API_URL as string | undefined,
+    DEV: import.meta.env.DEV,
+    DEV_API_URL: import.meta.env.DEV ? 'http://localhost:4000' : undefined,
+  })
 }
 
 export class ApiClientError extends Error {
@@ -26,12 +26,12 @@ export class ApiClientError extends Error {
 async function parseJson<T>(response: Response): Promise<T> {
   const text = await response.text();
   if (!text) {
-    throw new ApiClientError("Empty response body", response.status);
+    throw new ApiClientError(i18n.t('errors.emptyResponse'), response.status);
   }
   try {
     return JSON.parse(text) as T;
   } catch {
-    throw new ApiClientError("Invalid JSON response", response.status);
+    throw new ApiClientError(i18n.t('errors.invalidResponse'), response.status);
   }
 }
 
@@ -53,8 +53,7 @@ export async function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
     if (error instanceof DOMException && error.name === "AbortError") {
       throw error;
     }
-    const message = error instanceof Error ? error.message : "Network request failed";
-    throw new ApiClientError(message);
+    throw new ApiClientError(i18n.t('errors.network'));
   }
 
   const payload = await parseJson<ApiEnvelope<T> | { error?: { message?: string } }>(response);
@@ -62,13 +61,13 @@ export async function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) {
     const message =
       typeof payload === "object" && payload && "error" in payload
-        ? payload.error?.message ?? `Request failed (${response.status})`
-        : `Request failed (${response.status})`;
+        ? payload.error?.message ?? i18n.t('errors.requestFailed', { status: response.status })
+        : i18n.t('errors.requestFailed', { status: response.status });
     throw new ApiClientError(message, response.status);
   }
 
   if (!payload || typeof payload !== "object" || !("data" in payload)) {
-    throw new ApiClientError("Unexpected API response shape", response.status);
+    throw new ApiClientError(i18n.t('errors.unexpectedResponse'), response.status);
   }
 
   return (payload as ApiEnvelope<T>).data;
