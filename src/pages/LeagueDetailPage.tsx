@@ -12,6 +12,7 @@ import {
   ListFilter,
   MapPin,
   Shield,
+  Star,
   Target,
   Trophy,
   Users,
@@ -28,6 +29,7 @@ import {
 } from 'recharts'
 import { playersInLeague } from '../data'
 import { useFootballData } from '../context/FootballDataContext'
+import { useFavorites } from '../context/FavoritesContext'
 import { axisTickStyle, chartTooltipStyle, gridStroke } from '../lib/chart'
 import { cn, formatMatchDateLabel, formatNumber, localizeCountry, localizeLeagueDescription } from '../lib/utils'
 import { FadeIn } from '../components/ui/FadeIn'
@@ -54,6 +56,8 @@ export function LeagueDetailPage() {
   const navigate = useNavigate()
   const { getLeague, getTeam, matches, standings, teams: allTeams } = useFootballData()
   const league = getLeague(leagueId)
+  const { isLeagueFavorite, toggleLeague } = useFavorites()
+  const favorite = isLeagueFavorite(league.id)
   const [tab, setTab] = useState<Tab>('overview')
   const reduce = useReducedMotion()
 
@@ -117,6 +121,20 @@ export function LeagueDetailPage() {
               <span className="rounded-full border border-white/[0.07] bg-white/[0.03] px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.16em] text-muted">
                 {league.season}
               </span>
+              <button
+                type="button"
+                onClick={() => toggleLeague(league.id)}
+                aria-label={favorite ? t('favorites.remove') : t('favorites.add')}
+                aria-pressed={favorite}
+                className={cn(
+                  'inline-flex h-7 w-7 items-center justify-center rounded-full border transition',
+                  favorite
+                    ? 'border-amber/30 bg-amber/10 text-amber'
+                    : 'border-white/[0.07] bg-white/[0.03] text-muted hover:border-amber/25 hover:text-amber',
+                )}
+              >
+                <Star className={cn('h-3.5 w-3.5', favorite && 'fill-current')} />
+              </button>
             </div>
             <h1 className="mt-4 font-display text-3xl font-extrabold tracking-[-0.03em] text-white sm:text-4xl">
               {league.name}

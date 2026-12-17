@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
 import { Footer } from './Footer'
+import { FavoritesSyncNotice } from '../favorites/FavoritesSyncNotice'
 import { easeOut } from '../../lib/motion'
 
 export function AppLayout() {
@@ -24,6 +25,7 @@ export function AppLayout() {
         <TopBar onOpenNav={() => setNavOpen(true)} />
 
         <main className="mx-auto w-full max-w-[1560px] flex-1 px-4 pb-20 pt-8 sm:px-6 lg:px-8">
+          <FavoritesSyncNotice />
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={location.pathname}

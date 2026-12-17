@@ -96,6 +96,7 @@ const es = {
     stats: 'Estadísticas',
     today: 'Hoy',
     tomorrow: 'Mañana',
+    close: 'Cerrar',
   },
   status: {
     live: 'En vivo',
@@ -541,6 +542,12 @@ const es = {
     playerDatabaseSub: 'Goles, asistencias y perfiles',
     analyticsHub: 'Analítica',
     analyticsHubSub: 'Tendencias de goles, xG y disciplina',
+    authPromptTitle: 'Inicia sesión para guardar favoritos',
+    authPromptText: 'Crea una cuenta o inicia sesión para añadir equipos, partidos, jugadores y ligas a tus favoritos.',
+    guestEmptyTitle: 'Aún no hay equipos favoritos',
+    guestEmptyText: 'Crea una cuenta o inicia sesión para añadir equipos y partidos a tus favoritos.',
+    syncError: 'No se pudieron sincronizar los favoritos. Es posible que algunos cambios no se hayan guardado.',
+    retrySync: 'Reintentar sincronización',
   },
   notFound: {
     code: '404',

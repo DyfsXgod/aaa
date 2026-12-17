@@ -6,10 +6,15 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
   type ReactNode,
 } from 'react'
+import { useTranslation } from 'react-i18next'
+import { AlertTriangle, X } from 'lucide-react'
 import { useAuth } from './AuthContext'
+import { FavoriteAuthPrompt } from '../components/favorites/FavoriteAuthPrompt'
+import { resolveFavoriteGuestAuthAction } from '../lib/favoritesAuth'
 import {
   addFavorite,
   fetchFavorites,
@@ -17,6 +22,8 @@ import {
   removeFavorite,
   replaceFavorites,
 } from '../api/me'
+import { getAccessTokenForUser, refreshAccessTokenForUser } from '../api/tokenRefresh'
+import { supabase } from '../lib/supabase'
 import {
   FavoritesController,
   type FavoritesApi,
@@ -26,6 +33,8 @@ import {
 
 interface FavoritesContextValue extends FavoritesState {
   favoriteCount: number
+  syncError: boolean
+  refreshFavorites: () => void
   isTeamFavorite: (id: string) => boolean
   isMatchFavorite: (id: string) => boolean
   isPlayerFavorite: (id: string) => boolean
@@ -48,19 +57,32 @@ function getBrowserStorage(): KeyValueStorage | null {
 }
 
 function createDefaultController(): FavoritesController {
+  const optionsFor = (context?: { accessToken: string | null }) => ({
+    // Always pass the captured token (even null) so src/api/me never falls back
+    // to reading a potentially different Supabase session at send time.
+    accessToken: context?.accessToken ?? null,
+  })
   const api: FavoritesApi = {
-    fetchFavorites,
-    mergeFavorites,
-    addFavorite,
-    removeFavorite,
-    replaceFavorites,
+    fetchFavorites: (context) => fetchFavorites(optionsFor(context)),
+    mergeFavorites: (items, context) => mergeFavorites(items, optionsFor(context)),
+    addFavorite: (type, id, context) => addFavorite(type, id, optionsFor(context)),
+    removeFavorite: (type, id, context) => removeFavorite(type, id, optionsFor(context)),
+    replaceFavorites: (items, context) => replaceFavorites(items, optionsFor(context)),
   }
-  return new FavoritesController({ api, storage: getBrowserStorage() })
+  return new FavoritesController({
+    api,
+    storage: getBrowserStorage(),
+    resolveAccessToken: (identity) => getAccessTokenForUser(supabase, identity),
+    refreshAccessToken: (identity) => refreshAccessTokenForUser(supabase, identity),
+  })
 }
 
 export function FavoritesProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth()
+  const { t } = useTranslation()
+  const { user, configured } = useAuth()
   const identityKey = user?.id ?? null
+  const [authPromptOpen, setAuthPromptOpen] = useState(false)
+  const [authUnavailableOpen, setAuthUnavailableOpen] = useState(false)
 
   const controllerRef = useRef<FavoritesController | null>(null)
   if (controllerRef.current === null) controllerRef.current = createDefaultController()
@@ -81,6 +103,17 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
   }, [controller, identityKey])
 
   useEffect(() => {
+    if (user) {
+      setAuthPromptOpen(false)
+      setAuthUnavailableOpen(false)
+    } else if (configured) {
+      setAuthUnavailableOpen(false)
+    } else {
+      setAuthPromptOpen(false)
+    }
+  }, [user, configured])
+
+  useEffect(() => {
     if (!identityKey) return
     const refresh = () => {
       if (document.visibilityState === 'hidden') return
@@ -96,23 +129,74 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<FavoritesContextValue>(() => {
     const state = activeState
+    const requireAuth = () => {
+      const action = resolveFavoriteGuestAuthAction(Boolean(user), configured)
+      if (action === 'allow') return true
+      if (action === 'prompt') {
+        setAuthUnavailableOpen(false)
+        setAuthPromptOpen(true)
+      } else {
+        setAuthPromptOpen(false)
+        setAuthUnavailableOpen(true)
+      }
+      return false
+    }
     return {
       ...state,
       favoriteCount:
         state.teamIds.length + state.matchIds.length + state.playerIds.length + state.leagueIds.length,
+      syncError: snapshot.identity === identityKey ? snapshot.syncError : false,
+      refreshFavorites: () => {
+        if (identityKey) controller.refreshFromServer()
+      },
       isTeamFavorite: (id) => state.teamIds.includes(id),
       isMatchFavorite: (id) => state.matchIds.includes(id),
       isPlayerFavorite: (id) => state.playerIds.includes(id),
       isLeagueFavorite: (id) => state.leagueIds.includes(id),
-      toggleTeam: (id) => controller.toggle('team', id),
-      toggleMatch: (id) => controller.toggle('match', id),
-      togglePlayer: (id) => controller.toggle('player', id),
-      toggleLeague: (id) => controller.toggle('league', id),
-      clearAll: () => controller.clearAll(),
+      toggleTeam: (id) => {
+        if (requireAuth()) controller.toggle('team', id)
+      },
+      toggleMatch: (id) => {
+        if (requireAuth()) controller.toggle('match', id)
+      },
+      togglePlayer: (id) => {
+        if (requireAuth()) controller.toggle('player', id)
+      },
+      toggleLeague: (id) => {
+        if (requireAuth()) controller.toggle('league', id)
+      },
+      clearAll: () => {
+        if (requireAuth()) controller.clearAll()
+      },
     }
-  }, [activeState, controller])
+  }, [activeState, configured, controller, identityKey, snapshot.identity, snapshot.syncError, user])
 
-  return <FavoritesContext.Provider value={value}>{children}</FavoritesContext.Provider>
+  return (
+    <FavoritesContext.Provider value={value}>
+      {children}
+      <FavoriteAuthPrompt
+        open={authPromptOpen && configured && !user}
+        onClose={() => setAuthPromptOpen(false)}
+      />
+      {authUnavailableOpen && !user && !configured && (
+        <div
+          role="alert"
+          className="fixed bottom-4 left-1/2 z-[100] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl border border-amber/25 bg-panel px-4 py-3 text-xs text-amber shadow-card"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span className="leading-relaxed">{t('auth.configuredOff')}</span>
+          <button
+            type="button"
+            onClick={() => setAuthUnavailableOpen(false)}
+            aria-label={t('common.close')}
+            className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-white/5 hover:text-white"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+    </FavoritesContext.Provider>
+  )
 }
 
 export function useFavorites() {

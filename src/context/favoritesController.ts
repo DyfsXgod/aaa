@@ -12,12 +12,37 @@ export interface FavoritesState {
   leagueIds: string[]
 }
 
+export interface FavoritesRequestContext {
+  /** Account that scheduled this operation. Never read from the live session. */
+  identity: string
+  /** Token captured for that exact account before the request is sent. */
+  accessToken: string | null
+}
+
+export type FavoritesAccessTokenResolver = (
+  identity: string,
+) => Promise<string | null> | string | null
+
 export interface FavoritesApi {
-  fetchFavorites(): Promise<RemoteFavorite[]>
-  mergeFavorites(items: RemoteFavorite[]): Promise<RemoteFavorite[]>
-  addFavorite(type: FavoriteType, id: string): Promise<RemoteFavorite[]>
-  removeFavorite(type: FavoriteType, id: string): Promise<RemoteFavorite[]>
-  replaceFavorites(items: RemoteFavorite[]): Promise<RemoteFavorite[]>
+  fetchFavorites(context?: FavoritesRequestContext): Promise<RemoteFavorite[]>
+  mergeFavorites(
+    items: RemoteFavorite[],
+    context?: FavoritesRequestContext,
+  ): Promise<RemoteFavorite[]>
+  addFavorite(
+    type: FavoriteType,
+    id: string,
+    context?: FavoritesRequestContext,
+  ): Promise<RemoteFavorite[]>
+  removeFavorite(
+    type: FavoriteType,
+    id: string,
+    context?: FavoritesRequestContext,
+  ): Promise<RemoteFavorite[]>
+  replaceFavorites(
+    items: RemoteFavorite[],
+    context?: FavoritesRequestContext,
+  ): Promise<RemoteFavorite[]>
 }
 
 export interface KeyValueStorage {
@@ -29,11 +54,16 @@ export interface KeyValueStorage {
 export interface FavoritesSnapshot {
   identity: string | null
   state: FavoritesState
+  syncError: boolean
 }
 
 export interface FavoritesControllerOptions {
   api: FavoritesApi
   storage?: KeyValueStorage | null
+  /** Resolves a token bound to the expected identity; null aborts the operation. */
+  resolveAccessToken?: FavoritesAccessTokenResolver
+  /** Refreshes a token only for the expected identity after an HTTP 401. */
+  refreshAccessToken?: FavoritesAccessTokenResolver
 }
 
 /** Guest favorites (the pre-auth local store). Never holds another account's data. */
@@ -50,24 +80,25 @@ const TYPE_KEYS: Record<FavoriteType, keyof FavoritesState> = {
   league: 'leagueIds',
 }
 
-const DEFAULT_GUEST_STATE: FavoritesState = {
-  teamIds: ['arsenal', 'real-madrid', 'psg'],
-  matchIds: ['m-live-1', 'm-live-4'],
-  playerIds: [],
-  leagueIds: [],
-}
-
 export function createEmptyState(): FavoritesState {
   return { teamIds: [], matchIds: [], playerIds: [], leagueIds: [] }
 }
 
-function createDefaultGuestState(): FavoritesState {
+function cloneState(state: FavoritesState): FavoritesState {
   return {
-    teamIds: [...DEFAULT_GUEST_STATE.teamIds],
-    matchIds: [...DEFAULT_GUEST_STATE.matchIds],
-    playerIds: [],
-    leagueIds: [],
+    teamIds: [...state.teamIds],
+    matchIds: [...state.matchIds],
+    playerIds: [...state.playerIds],
+    leagueIds: [...state.leagueIds],
   }
+}
+
+function isUnauthorizedError(error: unknown): boolean {
+  return Boolean(
+    error &&
+      typeof error === 'object' &&
+      (error as { status?: unknown }).status === 401,
+  )
 }
 
 interface SetAction {
@@ -108,22 +139,6 @@ function fromRemoteItems(items: RemoteFavorite[]): FavoritesState {
   return next
 }
 
-function unionFavorites(remote: RemoteFavorite[], local: FavoritesState): RemoteFavorite[] {
-  const map = new Map<string, RemoteFavorite>()
-  for (const item of remote) map.set(`${item.type}:${item.id}`, item)
-  for (const item of toRemoteItems(local)) map.set(`${item.type}:${item.id}`, item)
-  return [...map.values()]
-}
-
-function hasAnyFavorites(state: FavoritesState): boolean {
-  return (
-    state.teamIds.length > 0 ||
-    state.matchIds.length > 0 ||
-    state.playerIds.length > 0 ||
-    state.leagueIds.length > 0
-  )
-}
-
 function parseStoredState(raw: string | null): FavoritesState | null {
   if (raw === null) return null
   try {
@@ -157,13 +172,24 @@ function applyLocalAction(state: FavoritesState, action: LocalAction): Favorites
   return state
 }
 
+function replayActions(baseState: FavoritesState, actions: LocalAction[]): FavoritesState {
+  let next = cloneState(baseState)
+  for (const action of actions) next = applyLocalAction(next, action)
+  return next
+}
+
 export class FavoritesController {
   api: FavoritesApi
   storage: KeyValueStorage | null
+  resolveAccessToken: FavoritesAccessTokenResolver | null
+  refreshAccessToken: FavoritesAccessTokenResolver | null
 
   identity: string | null = null
   state: FavoritesState
+  baseState: FavoritesState
   snapshot: FavoritesSnapshot
+  syncError = false
+  private failedMutationKeys = new Set<string>()
 
   listeners = new Set<() => void>()
   generation = 0
@@ -180,9 +206,11 @@ export class FavoritesController {
   constructor(options: FavoritesControllerOptions) {
     this.api = options.api
     this.storage = options.storage ?? null
-    this.migrateLegacyOwnership()
-    this.state = this.readGuestState()
-    this.snapshot = { identity: null, state: this.state }
+    this.resolveAccessToken = options.resolveAccessToken ?? null
+    this.refreshAccessToken = options.refreshAccessToken ?? null
+    this.state = createEmptyState()
+    this.baseState = createEmptyState()
+    this.snapshot = { identity: null, state: this.state, syncError: false }
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -220,6 +248,8 @@ export class FavoritesController {
     this.actionSeq = 0
     this.actions = []
     this.synced = false
+    this.syncError = false
+    this.failedMutationKeys.clear()
 
     const nextState =
       this.previewValid && this.previewIdentity === identity && this.previewStateValue
@@ -227,12 +257,15 @@ export class FavoritesController {
         : this.readInitialState(identity)
     this.previewValid = false
     this.previewStateValue = null
+    this.baseState = cloneState(nextState)
     this.commitState(nextState, false)
 
     if (identity !== null) this.enqueueInitialSync()
   }
 
   toggle(type: FavoriteType, id: string): void {
+    // Guests cannot modify favorites; the UI opens an auth prompt instead.
+    if (this.identity === null) return
     const key = TYPE_KEYS[type]
     const previous = this.state
     const exists = previous[key].includes(id)
@@ -241,33 +274,26 @@ export class FavoritesController {
       [key]: exists ? previous[key].filter((item) => item !== id) : [...previous[key], id],
     }
 
-    this.recordAction({ kind: 'set', seq: 0, key, id, present: !exists })
+    const action: SetAction = { kind: 'set', seq: 0, key, id, present: !exists }
+    this.recordAction(action)
     this.commitState(nextState, true)
 
-    if (this.identity !== null) {
-      const api = this.api
-      if (exists) {
-        this.enqueue(async () => {
-          await api.removeFavorite(type, id)
-        })
-      } else {
-        this.enqueue(async () => {
-          await api.addFavorite(type, id)
-        })
-      }
+    const api = this.api
+    if (exists) {
+      this.enqueueMutation(action, (context) => api.removeFavorite(type, id, context))
+    } else {
+      this.enqueueMutation(action, (context) => api.addFavorite(type, id, context))
     }
   }
 
   clearAll(): void {
-    this.recordAction({ kind: 'clear', seq: 0 })
+    if (this.identity === null) return
+    const action: ClearAction = { kind: 'clear', seq: 0 }
+    this.recordAction(action)
     this.commitState(createEmptyState(), true)
 
-    if (this.identity !== null) {
-      const api = this.api
-      this.enqueue(async () => {
-        await api.replaceFavorites([])
-      })
-    }
+    const api = this.api
+    this.enqueueMutation(action, (context) => api.replaceFavorites([], context))
   }
 
   /**
@@ -283,13 +309,28 @@ export class FavoritesController {
     }
     const refreshSeq = this.actionSeq
     const api = this.api
-    this.enqueue(async (gen) => {
-      if (gen !== this.generation) return
-      const remote = await api.fetchFavorites()
-      if (gen !== this.generation) return
-      const next = this.replayAfter(remote, refreshSeq)
-      this.commitState(next, true)
-      this.pruneActions(refreshSeq)
+    this.enqueue(async (gen, identity) => {
+      try {
+        const outcome = await this.authorizedRequest(gen, identity, (context) =>
+          api.fetchFavorites(context),
+        )
+        if (!outcome.ok) {
+          this.markSyncFailure(gen, identity)
+          return
+        }
+        if (gen !== this.generation || identity !== this.identity) return
+        const remote = outcome.value
+        const remoteState = fromRemoteItems(remote)
+        const next = this.replayAfter(remote, refreshSeq)
+        this.baseState = remoteState
+        this.synced = true
+        this.syncError = false
+        this.failedMutationKeys.clear()
+        this.commitState(next, true)
+        this.pruneActions(refreshSeq)
+      } catch {
+        this.markSyncFailure(gen, identity)
+      }
     })
   }
 
@@ -304,15 +345,151 @@ export class FavoritesController {
     this.actions.push(action)
   }
 
-  enqueue(task: (gen: number) => Promise<void>): void {
+  /**
+   * Capture and validate the request context right before sending. The identity
+   * is the one that scheduled the operation, and the token resolver is bound to
+   * that identity. If the active account changes while the token is resolving,
+   * the operation is dropped instead of running as the new user.
+   */
+  async authorizeRequest(
+    gen: number,
+    identity: string | null,
+  ): Promise<FavoritesRequestContext | null> {
+    if (identity === null) return null
+    if (gen !== this.generation || identity !== this.identity) return null
+
+    let accessToken: string | null = null
+    if (this.resolveAccessToken) {
+      try {
+        accessToken = await this.resolveAccessToken(identity)
+      } catch {
+        return null
+      }
+      if (!accessToken) return null
+    }
+
+    // Re-check after the asynchronous token lookup; account switch or sign-out
+    // must invalidate this operation before it reaches the API.
+    if (gen !== this.generation || identity !== this.identity) return null
+    return { identity, accessToken }
+  }
+
+  /**
+   * Performs one authorized operation and retries at most once after a 401.
+   * Refresh is bound to the operation's identity and re-checked against the
+   * current generation/identity before the single retry.
+   */
+  async authorizedRequest<T>(
+    gen: number,
+    identity: string | null,
+    call: (context: FavoritesRequestContext) => Promise<T>,
+  ): Promise<{ ok: true; value: T } | { ok: false; aborted: boolean }> {
+    const context = await this.authorizeRequest(gen, identity)
+    if (!context) return { ok: false, aborted: true }
+
+    try {
+      return { ok: true, value: await call(context) }
+    } catch (error) {
+      if (!isUnauthorizedError(error)) throw error
+      if (gen !== this.generation || context.identity !== this.identity) {
+        return { ok: false, aborted: true }
+      }
+      if (!this.refreshAccessToken) throw error
+
+      let refreshedToken: string | null = null
+      try {
+        refreshedToken = await this.refreshAccessToken(context.identity)
+      } catch {
+        refreshedToken = null
+      }
+      if (!refreshedToken) throw error
+      if (gen !== this.generation || context.identity !== this.identity) {
+        return { ok: false, aborted: true }
+      }
+
+      // Retry exactly once; a second 401 propagates to the caller.
+      return {
+        ok: true,
+        value: await call({
+          identity: context.identity,
+          accessToken: refreshedToken,
+        }),
+      }
+    }
+  }
+
+  private markSyncFailure(gen: number, identity: string | null): void {
+    if (gen !== this.generation || identity !== this.identity) return
+    this.synced = false
+    this.syncError = true
+    this.publishSnapshot()
+  }
+
+  private mutationKey(action: LocalAction): string {
+    return action.kind === 'clear'
+      ? 'clear'
+      : `${action.kind}:${action.key}:${action.id}:${action.present}`
+  }
+
+  private failMutation(action: LocalAction, gen: number, identity: string | null): void {
+    if (gen !== this.generation || identity !== this.identity) return
+    this.syncError = true
+    this.failedMutationKeys.add(this.mutationKey(action))
+    const index = this.actions.indexOf(action)
+    if (index === -1) {
+      this.publishSnapshot()
+      return
+    }
+    this.actions.splice(index, 1)
+    const next = replayActions(this.baseState, this.actions)
+    this.commitState(next, true)
+  }
+
+  private succeedMutation(action: LocalAction, gen: number, identity: string | null): void {
+    if (gen !== this.generation || identity !== this.identity) return
+    this.failedMutationKeys.delete(this.mutationKey(action))
+    // Only clear the error after the corresponding failed operation is retried
+    // successfully, no other failures remain, the server state is synced and
+    // this is the last queued operation.
+    if (
+      this.synced &&
+      this.pending <= 1 &&
+      this.failedMutationKeys.size === 0 &&
+      this.syncError
+    ) {
+      this.syncError = false
+      this.publishSnapshot()
+    }
+  }
+
+  private enqueueMutation(
+    action: LocalAction,
+    call: (context: FavoritesRequestContext) => Promise<unknown>,
+  ): void {
+    this.enqueue(async (gen, identity) => {
+      try {
+        const outcome = await this.authorizedRequest(gen, identity, call)
+        if (!outcome.ok) {
+          this.failMutation(action, gen, identity)
+          return
+        }
+        this.succeedMutation(action, gen, identity)
+      } catch {
+        this.failMutation(action, gen, identity)
+      }
+    })
+  }
+
+  enqueue(task: (gen: number, identity: string | null) => Promise<void>): void {
     const gen = this.generation
+    const identity = this.identity
     this.pending += 1
     const run = async (): Promise<void> => {
       if (gen !== this.generation) return
       try {
-        await task(gen)
+        await task(gen, identity)
       } catch {
-        // Network/API failures keep the optimistic local state; the queue continues.
+        // Individual tasks handle their own failure/rollback; keep the queue alive.
       } finally {
         if (gen === this.generation) {
           this.pending = Math.max(0, this.pending - 1)
@@ -325,30 +502,28 @@ export class FavoritesController {
   enqueueInitialSync(): void {
     const syncSeq = this.actionSeq
     const api = this.api
-    this.enqueue(async (gen) => {
-      if (gen !== this.generation) return
-      // Only actually saved guest favorites are real; the built-in demo state
-      // must never be merged into an account.
-      const guestSnapshot = this.readStoredGuestState()
-      const remote = await api.fetchFavorites()
-      if (gen !== this.generation) return
-
-      let baseline = remote
-      let adoptedGuest = false
-      if (guestSnapshot && hasAnyFavorites(guestSnapshot)) {
-        const merged = unionFavorites(remote, guestSnapshot)
-        const result = await api.mergeFavorites(merged)
-        if (gen !== this.generation) return
-        baseline = result
-        adoptedGuest = true
-      }
-
-      const next = this.replayAfter(baseline, syncSeq)
-      this.synced = true
-      this.commitState(next, true)
-      this.pruneActions(syncSeq)
-      if (adoptedGuest) {
-        this.writeGuestFavorites(createEmptyState())
+    this.enqueue(async (gen, identity) => {
+      try {
+        const outcome = await this.authorizedRequest(gen, identity, (context) =>
+          api.fetchFavorites(context),
+        )
+        if (!outcome.ok) {
+          this.markSyncFailure(gen, identity)
+          return
+        }
+        if (gen !== this.generation || identity !== this.identity) return
+        // Account favorites come exclusively from the authenticated backend.
+        const remote = outcome.value
+        const remoteState = fromRemoteItems(remote)
+        const next = this.replayAfter(remote, syncSeq)
+        this.baseState = remoteState
+        this.synced = true
+        this.syncError = false
+        this.failedMutationKeys.clear()
+        this.commitState(next, true)
+        this.pruneActions(syncSeq)
+      } catch {
+        this.markSyncFailure(gen, identity)
       }
     })
   }
@@ -368,43 +543,19 @@ export class FavoritesController {
     return next
   }
 
-  commitState(next: FavoritesState, persist: boolean): void {
-    this.state = next
-    this.snapshot = { identity: this.identity, state: next }
-    if (persist) this.persistState(this.identity, next)
+  private publishSnapshot(): void {
+    this.snapshot = {
+      identity: this.identity,
+      state: this.state,
+      syncError: this.syncError,
+    }
     for (const listener of [...this.listeners]) listener()
   }
 
-  migrateLegacyOwnership(): void {
-    if (!this.storage) return
-    try {
-      const owner = this.storage.getItem(LEGACY_OWNER_KEY)
-      if (!owner) return
-      const userKey = USER_STORAGE_PREFIX + owner
-      const legacyRaw = this.storage.getItem(GUEST_STORAGE_KEY)
-      if (legacyRaw !== null && this.storage.getItem(userKey) === null) {
-        this.storage.setItem(userKey, legacyRaw)
-      }
-      this.storage.removeItem(GUEST_STORAGE_KEY)
-      this.storage.removeItem(LEGACY_OWNER_KEY)
-    } catch {
-      // storage unavailable
-    }
-  }
-
-  /** Guest favorites actually saved in localStorage, or null if none exist. */
-  readStoredGuestState(): FavoritesState | null {
-    if (!this.storage) return null
-    try {
-      return parseStoredState(this.storage.getItem(GUEST_STORAGE_KEY))
-    } catch {
-      return null
-    }
-  }
-
-  /** Display state for guests; falls back to the built-in demo set. */
-  readGuestState(): FavoritesState {
-    return this.readStoredGuestState() ?? createDefaultGuestState()
+  commitState(next: FavoritesState, persist: boolean): void {
+    this.state = next
+    if (persist) this.persistState(this.identity, next)
+    this.publishSnapshot()
   }
 
   readUserState(userId: string): FavoritesState | null {
@@ -417,30 +568,16 @@ export class FavoritesController {
   }
 
   readInitialState(identity: string | null): FavoritesState {
-    if (identity === null) return this.readGuestState()
-    const cached = this.readUserState(identity)
-    if (cached) return cached
-    // Only real saved guest favorites may be previewed for an account; the
-    // built-in demo favorites are never treated as account data.
-    const guest = this.readStoredGuestState()
-    if (guest && hasAnyFavorites(guest)) return guest
-    return createEmptyState()
+    // Guest favorites are always empty and account data never falls back to
+    // browser-global guest storage.
+    if (identity === null) return createEmptyState()
+    return this.readUserState(identity) ?? createEmptyState()
   }
 
   persistState(identity: string | null, state: FavoritesState): void {
-    if (!this.storage) return
+    if (!this.storage || identity === null) return
     try {
-      const key = identity === null ? GUEST_STORAGE_KEY : USER_STORAGE_PREFIX + identity
-      this.storage.setItem(key, JSON.stringify(state))
-    } catch {
-      // storage unavailable
-    }
-  }
-
-  writeGuestFavorites(state: FavoritesState): void {
-    if (!this.storage) return
-    try {
-      this.storage.setItem(GUEST_STORAGE_KEY, JSON.stringify(state))
+      this.storage.setItem(USER_STORAGE_PREFIX + identity, JSON.stringify(state))
     } catch {
       // storage unavailable
     }

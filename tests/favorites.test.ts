@@ -7,10 +7,14 @@ import {
   createEmptyState,
   type FavoriteType,
   type FavoritesApi,
+  type FavoritesRequestContext,
   type FavoritesState,
   type KeyValueStorage,
   type RemoteFavorite,
 } from '../src/context/favoritesController.ts'
+import { getAccessTokenForUser, refreshAccessTokenForUser } from '../src/api/tokenRefresh.ts'
+import { getFavoritesSyncNotice } from '../src/lib/favoritesSyncNotice.ts'
+import { resolveFavoriteGuestAuthAction } from '../src/lib/favoritesAuth.ts'
 
 type ApiMethod =
   | 'fetchFavorites'
@@ -344,51 +348,42 @@ test('queued and in-flight mutations from the previous account do not touch the 
   assert.deepEqual(fake.serverItems(), [{ type: 'team', id: 'b-server' }])
 })
 
-test('preserves guest favorites on first login and keeps accounts isolated', async () => {
+test('guest favorites are always empty and guest toggles never mutate or call API', async () => {
+  const legacyGuestState: FavoritesState = {
+    teamIds: ['legacy-demo-team'],
+    matchIds: ['legacy-demo-match'],
+    playerIds: [],
+    leagueIds: [],
+  }
   const storage = createMemoryStorage({
-    [GUEST_STORAGE_KEY]: JSON.stringify({
-      teamIds: ['guest-1'],
-      matchIds: ['guest-match'],
-      playerIds: [],
-      leagueIds: [],
-    }),
+    [GUEST_STORAGE_KEY]: JSON.stringify(legacyGuestState),
   })
   const fake = createFakeApi([{ type: 'team', id: 'a-server' }])
   const controller = new FavoritesController({ api: fake.api, storage })
 
-  controller.toggle('team', 'guest-2')
-  assert.deepEqual(stateOf(controller).teamIds, ['guest-1', 'guest-2'])
+  assert.deepEqual(stateOf(controller), createEmptyState())
+
+  controller.toggle('team', 'guest-team')
+  controller.toggle('match', 'guest-match')
+  controller.toggle('player', 'guest-player')
+  controller.clearAll()
+
+  assert.deepEqual(stateOf(controller), createEmptyState())
   assert.equal(fake.calls.length, 0)
+  // Legacy guest data is ignored rather than shown or rewritten.
+  assert.equal(storage.getItem(GUEST_STORAGE_KEY), JSON.stringify(legacyGuestState))
 
   controller.setIdentity('user-a')
   await controller.whenIdle()
 
-  assert.deepEqual(fake.methods(), ['fetchFavorites', 'mergeFavorites'])
-  const mergedArg = fake.calls[1].args[0] as RemoteFavorite[]
-  assert.deepEqual(sortedKeys(mergedArg), [
-    'match:guest-match',
-    'team:a-server',
-    'team:guest-1',
-    'team:guest-2',
-  ])
-  assert.deepEqual(stateOf(controller).teamIds.slice().sort(), ['a-server', 'guest-1', 'guest-2'])
-  assert.deepEqual(stateOf(controller).matchIds, ['guest-match'])
-  assert.deepEqual(sortedKeys(fake.serverItems()), [
-    'match:guest-match',
-    'team:a-server',
-    'team:guest-1',
-    'team:guest-2',
-  ])
-
-  // Guest favorites are claimed by the first account and cleared for guests.
-  const guestRaw = storage.getItem(GUEST_STORAGE_KEY)
-  assert.ok(guestRaw !== null)
-  assert.deepEqual(JSON.parse(guestRaw) as FavoritesState, createEmptyState())
+  // Login loads only the authenticated backend favorites; no guest merge/demo data.
+  assert.deepEqual(fake.methods(), ['fetchFavorites'])
+  assert.deepEqual(stateOf(controller).teamIds, ['a-server'])
+  assert.deepEqual(stateOf(controller).matchIds, [])
 
   controller.setIdentity(null)
   assert.deepEqual(stateOf(controller), createEmptyState())
 
-  // A second account on the same browser does not inherit the first account's data.
   fake.resetServer([{ type: 'team', id: 'b-server' }])
   fake.calls.length = 0
   controller.setIdentity('user-b')
@@ -399,17 +394,16 @@ test('preserves guest favorites on first login and keeps accounts isolated', asy
   assert.deepEqual(stateOf(controller).matchIds, [])
 })
 
-test('empty localStorage on first login does not merge demo favorites into the account', async () => {
+test('empty localStorage on first login does not create demo favorites or preview guest data', async () => {
   const storage = createMemoryStorage({})
   const fake = createFakeApi([{ type: 'team', id: 'server-1' }])
   const controller = new FavoritesController({ api: fake.api, storage })
 
-  // Guests still see the built-in demo set before they sign in.
-  assert.deepEqual(stateOf(controller).teamIds, ['arsenal', 'real-madrid', 'psg'])
-  assert.equal(storage.getItem(GUEST_STORAGE_KEY), null)
+  // Guests start with an empty personal space, never the old demo set.
+  assert.deepEqual(stateOf(controller), createEmptyState())
 
   controller.setIdentity('user-a')
-  // The account never previews demo favorites as its own data.
+  // The account never previews demo/guest favorites as its own data.
   assert.deepEqual(stateOf(controller), createEmptyState())
 
   await controller.whenIdle()
@@ -450,54 +444,28 @@ test('retries initial synchronization after a fetch error on focus/refresh', asy
   assert.deepEqual(stateOf(controller).teamIds, ['server-1'])
 })
 
-test('mergeFavorites failure keeps guest favorites for a later retry', async () => {
-  const guestState: FavoritesState = {
-    teamIds: ['guest-1'],
-    matchIds: [],
-    playerIds: [],
-    leagueIds: [],
-  }
-  const storage = createMemoryStorage({
-    [GUEST_STORAGE_KEY]: JSON.stringify(guestState),
-  })
+test('sign-out clears account favorites and never copies them into guest storage', async () => {
+  const storage = emptyGuestStorage()
   const fake = createFakeApi([{ type: 'team', id: 'server-1' }])
-  fake.setHold(true)
   const controller = new FavoritesController({ api: fake.api, storage })
 
   controller.setIdentity('user-a')
-  await flush()
+  await controller.whenIdle()
+  assert.deepEqual(stateOf(controller).teamIds, ['server-1'])
+  assert.equal(storage.getItem(GUEST_STORAGE_KEY), JSON.stringify(createEmptyState()))
+
+  controller.setIdentity(null)
+  assert.deepEqual(stateOf(controller), createEmptyState())
+  assert.equal(storage.getItem(GUEST_STORAGE_KEY), JSON.stringify(createEmptyState()))
+
+  // A different user on the same browser sees only their own backend data.
+  fake.resetServer([{ type: 'team', id: 'server-2' }])
+  fake.calls.length = 0
+  controller.setIdentity('user-b')
+  await controller.whenIdle()
   assert.deepEqual(fake.methods(), ['fetchFavorites'])
-
-  fake.gates[0].resolve()
-  await flush()
-  assert.deepEqual(fake.methods(), ['fetchFavorites', 'mergeFavorites'])
-
-  fake.gates[1].reject(new Error('merge failed'))
-  await controller.whenIdle()
-
-  assert.equal(controller.synced, false)
-  assert.deepEqual(stateOf(controller).teamIds, ['guest-1'])
-  assert.deepEqual(
-    JSON.parse(storage.getItem(GUEST_STORAGE_KEY)!) as FavoritesState,
-    guestState,
-  )
-
-  fake.setHold(false)
-  controller.refreshFromServer()
-  await controller.whenIdle()
-
-  assert.equal(controller.synced, true)
-  assert.deepEqual(fake.methods(), [
-    'fetchFavorites',
-    'mergeFavorites',
-    'fetchFavorites',
-    'mergeFavorites',
-  ])
-  assert.deepEqual(stateOf(controller).teamIds.slice().sort(), ['guest-1', 'server-1'])
-  assert.deepEqual(
-    JSON.parse(storage.getItem(GUEST_STORAGE_KEY)!) as FavoritesState,
-    createEmptyState(),
-  )
+  assert.deepEqual(stateOf(controller).teamIds, ['server-2'])
+  assert.deepEqual(stateOf(controller).teamIds.includes('server-1'), false)
 })
 
 test('successful retry sync prunes old actions but keeps actions made during the retry', async () => {
@@ -630,8 +598,10 @@ test('a failed mutation does not block subsequent queued operations', async () =
   await controller.whenIdle()
 
   assert.deepEqual(fake.serverItems(), [{ type: 'team', id: 'after-failure' }])
-  assert.deepEqual(stateOf(controller).teamIds, ['failing', 'after-failure'])
+  // The failed optimistic add is rolled back; the next queued mutation survives.
+  assert.deepEqual(stateOf(controller).teamIds, ['after-failure'])
   assert.equal(controller.pending, 0)
+  assert.equal(controller.syncError, true)
 })
 
 test('cross-device refresh applies remote changes and preserves local changes made during refresh', async () => {
@@ -666,4 +636,632 @@ test('cross-device refresh applies remote changes and preserves local changes ma
   await controller.whenIdle()
   assert.deepEqual(sortedKeys(fake.serverItems()), ['team:local-new', 'team:remote-old'])
   assert.deepEqual(stateOf(controller).teamIds.slice().sort(), ['local-new', 'remote-old'])
+})
+
+test('getAccessTokenForUser rejects a delayed session that belongs to a different account', async () => {
+  let release!: (value: {
+    data: { session: { access_token: string; user: { id: string } } | null }
+  }) => void
+  const pendingSession = new Promise<{
+    data: { session: { access_token: string; user: { id: string } } | null }
+  }>((resolve) => {
+    release = resolve
+  })
+  const client = {
+    auth: {
+      getSession: () => pendingSession,
+      refreshSession: async () => ({ data: { session: null } }),
+    },
+  }
+
+  const tokenPromise = getAccessTokenForUser(client, 'user-a')
+  release({ data: { session: { access_token: 'token-b', user: { id: 'user-b' } } } })
+  assert.equal(await tokenPromise, null)
+
+  const matchingClient = {
+    auth: {
+      getSession: async () => ({
+        data: { session: { access_token: 'token-a', user: { id: 'user-a' } } },
+      }),
+      refreshSession: async () => ({ data: { session: null } }),
+    },
+  }
+  assert.equal(await getAccessTokenForUser(matchingClient, 'user-a'), 'token-a')
+})
+
+test('a delayed token lookup for account A cannot send an operation after switching to B', async () => {
+  const storage = emptyGuestStorage()
+  let releaseA!: (value: string | null) => void
+  const tokenA = new Promise<string | null>((resolve) => {
+    releaseA = resolve
+  })
+  const calls: Array<{ method: string; context?: FavoritesRequestContext }> = []
+  const api: FavoritesApi = {
+    fetchFavorites: async (context) => {
+      calls.push({ method: 'fetchFavorites', context })
+      return context?.identity === 'user-b' ? [{ type: 'team', id: 'b-server' }] : []
+    },
+    mergeFavorites: async (items, context) => {
+      calls.push({ method: 'mergeFavorites', context })
+      return items
+    },
+    addFavorite: async (_type, _id, context) => {
+      calls.push({ method: 'addFavorite', context })
+      return []
+    },
+    removeFavorite: async (_type, _id, context) => {
+      calls.push({ method: 'removeFavorite', context })
+      return []
+    },
+    replaceFavorites: async (_items, context) => {
+      calls.push({ method: 'replaceFavorites', context })
+      return []
+    },
+  }
+  const controller = new FavoritesController({
+    api,
+    storage,
+    resolveAccessToken: (identity) => (identity === 'user-a' ? tokenA : 'token-b'),
+  })
+
+  controller.setIdentity('user-a')
+  await flush()
+  assert.equal(calls.length, 0)
+
+  controller.setIdentity('user-b')
+  await controller.whenIdle()
+  assert.deepEqual(calls, [
+    { method: 'fetchFavorites', context: { identity: 'user-b', accessToken: 'token-b' } },
+  ])
+  assert.deepEqual(stateOf(controller).teamIds, ['b-server'])
+
+  // Resolve the abandoned account-A token lookup only after the switch.
+  releaseA('late-token-a')
+  await flush()
+  await flush()
+  assert.equal(calls.length, 1)
+  assert.deepEqual(stateOf(controller).teamIds, ['b-server'])
+})
+
+test('favorites operations carry the captured identity and access token on every request', async () => {
+  const storage = emptyGuestStorage()
+  const calls: Array<{ method: string; context?: FavoritesRequestContext }> = []
+  const api: FavoritesApi = {
+    fetchFavorites: async (context) => {
+      calls.push({ method: 'fetchFavorites', context })
+      return []
+    },
+    mergeFavorites: async (items, context) => {
+      calls.push({ method: 'mergeFavorites', context })
+      return items
+    },
+    addFavorite: async (_type, _id, context) => {
+      calls.push({ method: 'addFavorite', context })
+      return []
+    },
+    removeFavorite: async (_type, _id, context) => {
+      calls.push({ method: 'removeFavorite', context })
+      return []
+    },
+    replaceFavorites: async (_items, context) => {
+      calls.push({ method: 'replaceFavorites', context })
+      return []
+    },
+  }
+  const controller = new FavoritesController({
+    api,
+    storage,
+    resolveAccessToken: async (identity) => `token-${identity}`,
+  })
+
+  controller.setIdentity('user-a')
+  await controller.whenIdle()
+  controller.toggle('team', 'team-x')
+  controller.clearAll()
+  await controller.whenIdle()
+
+  assert.deepEqual(calls.map((call) => call.method), [
+    'fetchFavorites',
+    'addFavorite',
+    'replaceFavorites',
+  ])
+  for (const call of calls) {
+    assert.deepEqual(call.context, { identity: 'user-a', accessToken: 'token-user-a' })
+  }
+})
+
+test('when the expected token cannot be resolved the controller sends no request', async () => {
+  const storage = emptyGuestStorage()
+  const calls: Array<{ method: string; context?: FavoritesRequestContext }> = []
+  const api: FavoritesApi = {
+    fetchFavorites: async (context) => {
+      calls.push({ method: 'fetchFavorites', context })
+      return []
+    },
+    mergeFavorites: async (items, context) => {
+      calls.push({ method: 'mergeFavorites', context })
+      return items
+    },
+    addFavorite: async (_type, _id, context) => {
+      calls.push({ method: 'addFavorite', context })
+      return []
+    },
+    removeFavorite: async (_type, _id, context) => {
+      calls.push({ method: 'removeFavorite', context })
+      return []
+    },
+    replaceFavorites: async (_items, context) => {
+      calls.push({ method: 'replaceFavorites', context })
+      return []
+    },
+  }
+  const controller = new FavoritesController({
+    api,
+    storage,
+    resolveAccessToken: () => null,
+  })
+
+  controller.setIdentity('user-a')
+  await controller.whenIdle()
+  controller.toggle('team', 'team-x')
+  await controller.whenIdle()
+
+  assert.equal(calls.length, 0)
+  assert.equal(controller.synced, false)
+})
+
+function unauthorizedError(): Error & { status: number } {
+  return Object.assign(new Error('Unauthorized'), { status: 401 })
+}
+
+test('a 401 refreshes the token once for the same identity and retries the favorites request', async () => {
+  const storage = emptyGuestStorage()
+  const seenTokens: string[] = []
+  const api: FavoritesApi = {
+    fetchFavorites: async (context) => {
+      seenTokens.push(context?.accessToken ?? 'missing')
+      if (context?.accessToken === 'token-1') throw unauthorizedError()
+      return [{ type: 'team', id: 'after-refresh' }]
+    },
+    mergeFavorites: async (items) => items,
+    addFavorite: async () => [],
+    removeFavorite: async () => [],
+    replaceFavorites: async () => [],
+  }
+  const refreshIdentities: string[] = []
+  const controller = new FavoritesController({
+    api,
+    storage,
+    resolveAccessToken: () => 'token-1',
+    refreshAccessToken: async (identity) => {
+      refreshIdentities.push(identity)
+      return 'token-2'
+    },
+  })
+
+  controller.setIdentity('user-a')
+  await controller.whenIdle()
+
+  assert.deepEqual(seenTokens, ['token-1', 'token-2'])
+  assert.deepEqual(refreshIdentities, ['user-a'])
+  assert.deepEqual(stateOf(controller).teamIds, ['after-refresh'])
+  assert.equal(controller.synced, true)
+  assert.equal(controller.syncError, false)
+})
+
+test('a repeated 401 is retried at most once and marks the sync as failed', async () => {
+  const storage = emptyGuestStorage()
+  const storageCalls: string[] = []
+  let refreshCalls = 0
+  const api: FavoritesApi = {
+    fetchFavorites: async (context) => {
+      storageCalls.push(context?.accessToken ?? 'missing')
+      throw unauthorizedError()
+    },
+    mergeFavorites: async (items) => items,
+    addFavorite: async () => [],
+    removeFavorite: async () => [],
+    replaceFavorites: async () => [],
+  }
+  const controller = new FavoritesController({
+    api,
+    storage,
+    resolveAccessToken: () => 'token-1',
+    refreshAccessToken: async () => {
+      refreshCalls += 1
+      return 'token-2'
+    },
+  })
+
+  controller.setIdentity('user-a')
+  await controller.whenIdle()
+
+  assert.deepEqual(storageCalls, ['token-1', 'token-2'])
+  assert.equal(refreshCalls, 1)
+  assert.equal(controller.synced, false)
+  assert.equal(controller.syncError, true)
+  assert.equal(controller.getSnapshot().syncError, true)
+  assert.equal(controller.pending, 0)
+})
+
+test('logout during refresh prevents the old request from retrying or touching guest state', async () => {
+  const storage = emptyGuestStorage()
+  const calls: string[] = []
+  let releaseRefresh!: (token: string | null) => void
+  const refresh = new Promise<string | null>((resolve) => {
+    releaseRefresh = resolve
+  })
+  const api: FavoritesApi = {
+    fetchFavorites: async (context) => {
+      calls.push(context?.accessToken ?? 'missing')
+      throw unauthorizedError()
+    },
+    mergeFavorites: async (items) => items,
+    addFavorite: async () => [],
+    removeFavorite: async () => [],
+    replaceFavorites: async () => [],
+  }
+  const controller = new FavoritesController({
+    api,
+    storage,
+    resolveAccessToken: () => 'token-a',
+    refreshAccessToken: () => refresh,
+  })
+
+  controller.setIdentity('user-a')
+  await flush()
+  assert.deepEqual(calls, ['token-a'])
+
+  controller.setIdentity(null)
+  releaseRefresh('token-a-refreshed')
+  await flush()
+  await flush()
+
+  assert.deepEqual(calls, ['token-a'])
+  assert.deepEqual(stateOf(controller), createEmptyState())
+  assert.equal(controller.getSnapshot().identity, null)
+  assert.equal(controller.synced, false)
+  assert.equal(controller.syncError, false)
+})
+
+test('switching A to B during refresh never sends A retry with B or touches B favorites', async () => {
+  const storage = emptyGuestStorage()
+  const calls: Array<{ identity?: string; token?: string }> = []
+  let releaseRefresh!: (token: string | null) => void
+  const refresh = new Promise<string | null>((resolve) => {
+    releaseRefresh = resolve
+  })
+  const api: FavoritesApi = {
+    fetchFavorites: async (context) => {
+      calls.push({ identity: context?.identity, token: context?.accessToken })
+      if (context?.identity === 'user-a') throw unauthorizedError()
+      return [{ type: 'team', id: 'b-server' }]
+    },
+    mergeFavorites: async (items) => items,
+    addFavorite: async () => [],
+    removeFavorite: async () => [],
+    replaceFavorites: async () => [],
+  }
+  const controller = new FavoritesController({
+    api,
+    storage,
+    resolveAccessToken: (identity) => (identity === 'user-a' ? 'token-a' : 'token-b'),
+    refreshAccessToken: (identity) => (identity === 'user-a' ? refresh : 'unused'),
+  })
+
+  controller.setIdentity('user-a')
+  await flush()
+  assert.deepEqual(calls, [{ identity: 'user-a', token: 'token-a' }])
+
+  controller.setIdentity('user-b')
+  await controller.whenIdle()
+  assert.deepEqual(stateOf(controller).teamIds, ['b-server'])
+
+  releaseRefresh('refreshed-token-a')
+  await flush()
+  await flush()
+
+  assert.deepEqual(calls, [
+    { identity: 'user-a', token: 'token-a' },
+    { identity: 'user-b', token: 'token-b' },
+  ])
+  assert.deepEqual(stateOf(controller).teamIds, ['b-server'])
+  assert.equal(controller.getSnapshot().identity, 'user-b')
+  assert.equal(controller.syncError, false)
+})
+
+test('a failed optimistic mutation is rolled back after refresh fails', async () => {
+  const storage = emptyGuestStorage()
+  const apiCalls: string[] = []
+  let refreshCalls = 0
+  let failMutation = false
+  const api: FavoritesApi = {
+    fetchFavorites: async () => [],
+    mergeFavorites: async (items) => items,
+    addFavorite: async () => {
+      apiCalls.push('addFavorite')
+      if (failMutation) throw unauthorizedError()
+      return []
+    },
+    removeFavorite: async () => [],
+    replaceFavorites: async () => [],
+  }
+  const controller = new FavoritesController({
+    api,
+    storage,
+    resolveAccessToken: () => 'token-1',
+    refreshAccessToken: async () => {
+      refreshCalls += 1
+      return null
+    },
+  })
+
+  controller.setIdentity('user-a')
+  await controller.whenIdle()
+  failMutation = true
+  controller.toggle('team', 'optimistic')
+  assert.deepEqual(stateOf(controller).teamIds, ['optimistic'])
+
+  await controller.whenIdle()
+
+  assert.deepEqual(apiCalls, ['addFavorite'])
+  assert.equal(refreshCalls, 1)
+  assert.deepEqual(stateOf(controller).teamIds, [])
+  assert.equal(controller.actions.length, 0)
+  assert.equal(controller.syncError, true)
+})
+
+test('favorites sync recovers after a network error and successful retry', async () => {
+  const storage = emptyGuestStorage()
+  const fail = { value: true }
+  const api: FavoritesApi = {
+    fetchFavorites: async () => {
+      if (fail.value) throw new Error('network')
+      return [{ type: 'team', id: 'recovered' }]
+    },
+    mergeFavorites: async (items) => items,
+    addFavorite: async () => [],
+    removeFavorite: async () => [],
+    replaceFavorites: async () => [],
+  }
+  const controller = new FavoritesController({ api, storage })
+
+  controller.setIdentity('user-a')
+  await controller.whenIdle()
+  assert.equal(controller.synced, false)
+  assert.equal(controller.syncError, true)
+
+  fail.value = false
+  controller.refreshFromServer()
+  await controller.whenIdle()
+
+  assert.equal(controller.synced, true)
+  assert.equal(controller.syncError, false)
+  assert.deepEqual(stateOf(controller).teamIds, ['recovered'])
+})
+
+test('refreshAccessTokenForUser times out a hung refreshSession', async () => {
+  const client = {
+    auth: {
+      getSession: async () => ({
+        data: { session: { access_token: 'old-a', user: { id: 'user-a' } } },
+      }),
+      refreshSession: () => new Promise<never>(() => {}),
+    },
+  }
+  const started = Date.now()
+  const token = await refreshAccessTokenForUser(client, 'user-a', 15)
+  assert.equal(token, null)
+  assert.ok(Date.now() - started < 1000)
+})
+
+test('timeout of refresh marks sync error and releases the Favorites queue', async () => {
+  const storage = emptyGuestStorage()
+  let failFetch = true
+  const client = {
+    auth: {
+      getSession: async () => ({
+        data: { session: { access_token: 'token-1', user: { id: 'user-a' } } },
+      }),
+      refreshSession: () => new Promise<never>(() => {}),
+    },
+  }
+  const api: FavoritesApi = {
+    fetchFavorites: async () => {
+      if (failFetch) throw unauthorizedError()
+      return [{ type: 'team', id: 'recovered-after-timeout' }]
+    },
+    mergeFavorites: async (items) => items,
+    addFavorite: async () => [],
+    removeFavorite: async () => [],
+    replaceFavorites: async () => [],
+  }
+  const controller = new FavoritesController({
+    api,
+    storage,
+    resolveAccessToken: (identity) => getAccessTokenForUser(client, identity),
+    refreshAccessToken: (identity) => refreshAccessTokenForUser(client, identity, 15),
+  })
+
+  controller.setIdentity('user-a')
+  await controller.whenIdle()
+
+  assert.equal(controller.synced, false)
+  assert.equal(controller.syncError, true)
+  assert.equal(controller.pending, 0)
+
+  failFetch = false
+  controller.refreshFromServer()
+  await controller.whenIdle()
+
+  assert.equal(controller.synced, true)
+  assert.equal(controller.syncError, false)
+  assert.deepEqual(stateOf(controller).teamIds, ['recovered-after-timeout'])
+})
+
+test('logout during refresh timeout never retries the old request', async () => {
+  const storage = emptyGuestStorage()
+  const calls: string[] = []
+  const client = {
+    auth: {
+      getSession: async () => ({
+        data: { session: { access_token: 'token-a', user: { id: 'user-a' } } },
+      }),
+      refreshSession: () => new Promise<never>(() => {}),
+    },
+  }
+  const api: FavoritesApi = {
+    fetchFavorites: async (context) => {
+      calls.push(context?.accessToken ?? 'missing')
+      throw unauthorizedError()
+    },
+    mergeFavorites: async (items) => items,
+    addFavorite: async () => [],
+    removeFavorite: async () => [],
+    replaceFavorites: async () => [],
+  }
+  const controller = new FavoritesController({
+    api,
+    storage,
+    resolveAccessToken: (identity) => getAccessTokenForUser(client, identity),
+    refreshAccessToken: (identity) => refreshAccessTokenForUser(client, identity, 20),
+  })
+
+  controller.setIdentity('user-a')
+  await flush()
+  controller.setIdentity(null)
+  await new Promise((resolve) => setTimeout(resolve, 35))
+  await flush()
+
+  assert.deepEqual(calls, ['token-a'])
+  assert.deepEqual(stateOf(controller), createEmptyState())
+  assert.equal(controller.getSnapshot().identity, null)
+  assert.equal(controller.syncError, false)
+  assert.equal(controller.pending, 0)
+})
+
+test('switching A to B during refresh timeout never retries A with B token', async () => {
+  const storage = emptyGuestStorage()
+  const calls: Array<{ identity?: string; token?: string }> = []
+  const clientFor = (userId: string) => ({
+    auth: {
+      getSession: async () => ({
+        data: { session: { access_token: `token-${userId}`, user: { id: userId } } },
+      }),
+      refreshSession: () => new Promise<never>(() => {}),
+    },
+  })
+  const api: FavoritesApi = {
+    fetchFavorites: async (context) => {
+      calls.push({ identity: context?.identity, token: context?.accessToken })
+      if (context?.identity === 'user-a') throw unauthorizedError()
+      return [{ type: 'team', id: 'b-server' }]
+    },
+    mergeFavorites: async (items) => items,
+    addFavorite: async () => [],
+    removeFavorite: async () => [],
+    replaceFavorites: async () => [],
+  }
+  const controller = new FavoritesController({
+    api,
+    storage,
+    resolveAccessToken: (identity) =>
+      getAccessTokenForUser(clientFor(identity), identity),
+    refreshAccessToken: (identity) =>
+      refreshAccessTokenForUser(clientFor(identity), identity, 20),
+  })
+
+  controller.setIdentity('user-a')
+  await flush()
+  controller.setIdentity('user-b')
+  await controller.whenIdle()
+  assert.deepEqual(stateOf(controller).teamIds, ['b-server'])
+
+  await new Promise((resolve) => setTimeout(resolve, 35))
+  await flush()
+
+  assert.deepEqual(calls, [
+    { identity: 'user-a', token: 'token-user-a' },
+    { identity: 'user-b', token: 'token-user-b' },
+  ])
+  assert.deepEqual(stateOf(controller).teamIds, ['b-server'])
+  assert.equal(controller.syncError, false)
+  assert.equal(controller.pending, 0)
+})
+
+test('successful retry clears stale syncError after a failed favorite mutation', async () => {
+  const storage = emptyGuestStorage()
+  let failAdd = true
+  const api: FavoritesApi = {
+    fetchFavorites: async () => [],
+    mergeFavorites: async (items) => items,
+    addFavorite: async () => {
+      if (failAdd) throw new Error('network')
+      return [{ type: 'team', id: 'retry-team' }]
+    },
+    removeFavorite: async () => [],
+    replaceFavorites: async () => [],
+  }
+  const controller = new FavoritesController({ api, storage })
+
+  controller.setIdentity('user-a')
+  await controller.whenIdle()
+  assert.equal(controller.syncError, false)
+
+  controller.toggle('team', 'retry-team')
+  await controller.whenIdle()
+  assert.deepEqual(stateOf(controller), createEmptyState())
+  assert.equal(controller.syncError, true)
+  assert.ok(getFavoritesSyncNotice(controller.getSnapshot().syncError, false))
+
+  failAdd = false
+  controller.toggle('team', 'retry-team')
+  await controller.whenIdle()
+  assert.deepEqual(stateOf(controller).teamIds, ['retry-team'])
+  assert.equal(controller.syncError, false)
+  assert.equal(getFavoritesSyncNotice(controller.getSnapshot().syncError, false), null)
+})
+
+test('unrelated successful mutation does not hide another failed operation error', async () => {
+  const storage = emptyGuestStorage()
+  let brokenAttempts = 0
+  const api: FavoritesApi = {
+    fetchFavorites: async () => [],
+    mergeFavorites: async (items) => items,
+    addFavorite: async (_type, id) => {
+      if (id === 'broken-team' && brokenAttempts === 0) {
+        brokenAttempts += 1
+        throw new Error('network')
+      }
+      return []
+    },
+    removeFavorite: async () => [],
+    replaceFavorites: async () => [],
+  }
+  const controller = new FavoritesController({ api, storage })
+
+  controller.setIdentity('user-a')
+  await controller.whenIdle()
+
+  controller.toggle('team', 'broken-team')
+  await controller.whenIdle()
+  assert.equal(controller.syncError, true)
+  assert.deepEqual(stateOf(controller), createEmptyState())
+
+  controller.toggle('team', 'healthy-team')
+  await controller.whenIdle()
+  assert.deepEqual(stateOf(controller).teamIds, ['healthy-team'])
+  assert.equal(controller.syncError, true)
+
+  controller.toggle('team', 'broken-team')
+  await controller.whenIdle()
+  assert.deepEqual(stateOf(controller).teamIds, ['healthy-team', 'broken-team'])
+  assert.equal(controller.syncError, false)
+})
+
+test('guest favorite action is unavailable instead of prompting when auth is not configured', () => {
+  assert.equal(resolveFavoriteGuestAuthAction(true, false), 'allow')
+  assert.equal(resolveFavoriteGuestAuthAction(true, true), 'allow')
+  assert.equal(resolveFavoriteGuestAuthAction(false, true), 'prompt')
+  assert.equal(resolveFavoriteGuestAuthAction(false, false), 'unavailable')
 })

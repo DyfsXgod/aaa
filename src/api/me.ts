@@ -157,36 +157,62 @@ export function updateProfile(
   )
 }
 
-export function fetchFavorites(): Promise<RemoteFavorite[]> {
-  return request<RemoteFavorite[]>('/api/me/favorites')
+export function fetchFavorites(options: ApiRequestOptions = {}): Promise<RemoteFavorite[]> {
+  return request<RemoteFavorite[]>('/api/me/favorites', {}, options)
 }
 
-export function mergeFavorites(items: RemoteFavorite[]): Promise<RemoteFavorite[]> {
-  return request<RemoteFavorite[]>('/api/me/favorites/merge', {
-    method: 'POST',
-    body: JSON.stringify({ items }),
-  })
+export function mergeFavorites(
+  items: RemoteFavorite[],
+  options: ApiRequestOptions = {},
+): Promise<RemoteFavorite[]> {
+  return request<RemoteFavorite[]>(
+    '/api/me/favorites/merge',
+    {
+      method: 'POST',
+      body: JSON.stringify({ items }),
+    },
+    options,
+  )
 }
 
 /**
  * Authoritative replace. The server deletes favorites that are absent from the
  * payload, so this is used for "clear all" and device reconciliation.
  */
-export function replaceFavorites(items: RemoteFavorite[]): Promise<RemoteFavorite[]> {
-  return request<RemoteFavorite[]>('/api/me/favorites', {
-    method: 'PUT',
-    body: JSON.stringify({ items }),
-  })
+export function replaceFavorites(
+  items: RemoteFavorite[],
+  options: ApiRequestOptions = {},
+): Promise<RemoteFavorite[]> {
+  return request<RemoteFavorite[]>(
+    '/api/me/favorites',
+    {
+      method: 'PUT',
+      body: JSON.stringify({ items }),
+    },
+    options,
+  )
 }
 
-export function addFavorite(type: RemoteFavorite['type'], id: string): Promise<RemoteFavorite[]> {
-  return request<RemoteFavorite[]>(`/api/me/favorites/${type}/${encodeURIComponent(id)}`, {
-    method: 'PUT',
-  })
+export function addFavorite(
+  type: RemoteFavorite['type'],
+  id: string,
+  options: ApiRequestOptions = {},
+): Promise<RemoteFavorite[]> {
+  return request<RemoteFavorite[]>(
+    `/api/me/favorites/${type}/${encodeURIComponent(id)}`,
+    { method: 'PUT' },
+    options,
+  )
 }
 
-export function removeFavorite(type: RemoteFavorite['type'], id: string): Promise<RemoteFavorite[]> {
-  return request<RemoteFavorite[]>(`/api/me/favorites/${type}/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-  })
+export function removeFavorite(
+  type: RemoteFavorite['type'],
+  id: string,
+  options: ApiRequestOptions = {},
+): Promise<RemoteFavorite[]> {
+  return request<RemoteFavorite[]>(
+    `/api/me/favorites/${type}/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+    options,
+  )
 }

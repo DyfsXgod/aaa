@@ -35,7 +35,7 @@ export function TopBar({ onOpenNav }: { onOpenNav: () => void }) {
   const metadataName = (user?.user_metadata?.full_name as string | undefined)?.trim()
   const displayName = user
     ? profileName.trim() || metadataName || user.email?.split('@')[0] || t('profile.user')
-    : t('profile.guest')
+    : ''
   const initials = user ? displayName.charAt(0).toUpperCase() || 'U' : ''
   const [searchOpen, setSearchOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
@@ -184,6 +184,7 @@ export function TopBar({ onOpenNav }: { onOpenNav: () => void }) {
 
             <div className="mx-0.5 hidden h-7 w-px bg-white/[0.07] sm:block" />
 
+            {user ? (
             <div ref={profileRef} className="relative">
               <button
                 type="button"
@@ -311,6 +312,19 @@ export function TopBar({ onOpenNav }: { onOpenNav: () => void }) {
                 )}
               </AnimatePresence>
             </div>
+            ) : configured ? (
+              <Link
+                to="/login"
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent px-4 text-[11px] font-bold uppercase tracking-[0.12em] text-ink transition hover:bg-accentStrong active:scale-[0.98]"
+              >
+                <LogIn className="h-4 w-4" />
+                {t('auth.signIn')}
+              </Link>
+            ) : (
+              <span className="hidden text-[11px] font-semibold text-muted sm:inline">
+                {t('auth.configuredOff')}
+              </span>
+            )}
           </div>
         </div>
       </header>

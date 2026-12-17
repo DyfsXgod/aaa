@@ -12,22 +12,68 @@ import {
 } from 'lucide-react'
 import { useFootballData } from '../context/FootballDataContext'
 import { useFavorites } from '../context/FavoritesContext'
+import { useAuth } from '../context/AuthContext'
 import { PageHeader } from '../components/ui/PageHeader'
 import { SectionHeader } from '../components/ui/SectionHeader'
 import { FadeIn } from '../components/ui/FadeIn'
 import { EmptyState } from '../components/ui/EmptyState'
 import { TeamCard } from '../components/teams/TeamCard'
+import { LeagueCard } from '../components/leagues/LeagueCard'
+import { PlayerAvatar } from '../components/ui/PlayerAvatar'
 import { MatchRow } from '../components/matches/MatchRow'
 
 export function FavoritesPage() {
   const { t } = useTranslation()
-  const { teamIds, matchIds, favoriteCount, clearAll } = useFavorites()
-  const { teams, matches, getTeam } = useFootballData()
+  const { user } = useAuth()
+  const { teamIds, matchIds, playerIds, leagueIds, favoriteCount, clearAll, togglePlayer } = useFavorites()
+  const { teams, matches, leagues, players, getTeam } = useFootballData()
   const favoriteTeams = teamIds.filter((id) => teams.some((team) => team.id === id)).map(getTeam)
   const favoriteMatches = matchIds.flatMap((id) => matches.filter((match) => match.id === id))
+  const favoriteLeagues = leagues.filter((league) => leagueIds.includes(league.id))
+  const favoritePlayers = players.filter((player) => playerIds.includes(player.id))
   const liveCount = favoriteMatches.filter(
     (match) => match.status === 'live' || match.status === 'halftime',
   ).length
+
+  if (!user) {
+    return (
+      <div className="space-y-8">
+        <PageHeader
+          eyebrow={t('nav.yourSpace')}
+          title={t('favorites.title')}
+          description={t('favorites.description')}
+        />
+        <FadeIn>
+          <div className="card relative overflow-hidden px-6 py-12 text-center sm:px-10 sm:py-16">
+            <span className="pointer-events-none absolute left-1/2 top-0 h-56 w-56 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/10 blur-3xl" />
+            <div className="relative mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-accent/20 bg-accent/10 text-accent">
+              <Star className="h-6 w-6" />
+            </div>
+            <h2 className="relative mx-auto mt-5 max-w-lg font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+              {t('favorites.guestEmptyTitle')}
+            </h2>
+            <p className="relative mx-auto mt-3 max-w-md text-sm leading-relaxed text-muted">
+              {t('favorites.guestEmptyText')}
+            </p>
+            <div className="relative mt-7 flex flex-col justify-center gap-2.5 sm:flex-row">
+              <Link
+                to="/signup"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-bold text-ink transition hover:bg-accentStrong active:scale-[0.98]"
+              >
+                {t('auth.signUp')}
+              </Link>
+              <Link
+                to="/login"
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.03] px-5 py-3 text-sm font-semibold text-slate-200 transition hover:border-accent/30 hover:text-accent active:scale-[0.98]"
+              >
+                {t('auth.signIn')}
+              </Link>
+            </div>
+          </div>
+        </FadeIn>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-8">
@@ -100,6 +146,73 @@ export function FavoritesPage() {
             title={t('favorites.noClubs')}
             description={t('favorites.noClubsText')}
             action={{ label: t('favorites.exploreTeams'), to: '/teams' }}
+          />
+        )}
+      </FadeIn>
+
+      <FadeIn delay={0.06}>
+        <SectionHeader
+          icon={Trophy}
+          title={t('favorites.followedLeagues')}
+          subtitle={t('favorites.followedLeaguesSub')}
+          action={{ label: t('favorites.exploreLeagues'), to: '/leagues' }}
+        />
+        {favoriteLeagues.length > 0 ? (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {favoriteLeagues.map((league) => (
+              <LeagueCard key={league.id} league={league} />
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            icon={Trophy}
+            title={t('favorites.noLeagues')}
+            description={t('favorites.noLeaguesText')}
+            action={{ label: t('favorites.exploreLeagues'), to: '/leagues' }}
+          />
+        )}
+      </FadeIn>
+
+      <FadeIn delay={0.07}>
+        <SectionHeader
+          icon={UserRound}
+          title={t('favorites.savedPlayers')}
+          subtitle={t('favorites.playersSub')}
+          action={{ label: t('favorites.explorePlayers'), to: '/players' }}
+        />
+        {favoritePlayers.length > 0 ? (
+          <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+            {favoritePlayers.map((player) => (
+              <div key={player.id} className="card flex items-center gap-3 p-3">
+                <Link to={`/players/${player.id}`} className="group flex min-w-0 flex-1 items-center gap-3">
+                  <PlayerAvatar player={player} size="sm" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[12px] font-semibold text-slate-200 group-hover:text-white">
+                      {player.name}
+                    </span>
+                    <span className="block truncate text-[10px] text-muted">
+                      {getTeam(player.teamId).name} · {player.stats.goals} {t('players.goals')} · {player.stats.assists}{' '}
+                      {t('players.assists')}
+                    </span>
+                  </span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => togglePlayer(player.id)}
+                  aria-label={t('favorites.remove')}
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-amber/30 bg-amber/10 text-amber transition hover:bg-amber/15"
+                >
+                  <Star className="h-3.5 w-3.5 fill-current" />
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            icon={UserRound}
+            title={t('favorites.noPlayers')}
+            description={t('favorites.noPlayersText')}
+            action={{ label: t('favorites.explorePlayers'), to: '/players' }}
           />
         )}
       </FadeIn>

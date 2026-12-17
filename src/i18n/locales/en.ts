@@ -96,6 +96,7 @@ const en = {
     stats: 'Stats',
     today: 'Today',
     tomorrow: 'Tomorrow',
+    close: 'Close',
   },
   status: {
     live: 'Live',
@@ -541,6 +542,12 @@ const en = {
     playerDatabaseSub: 'Goals, assists and player profiles',
     analyticsHub: 'Analytics hub',
     analyticsHubSub: 'Goals, xG and discipline trends',
+    authPromptTitle: 'Sign in to save favorites',
+    authPromptText: 'Create an account or sign in to add teams, matches, players and leagues to your favorites.',
+    guestEmptyTitle: 'No favorite teams yet',
+    guestEmptyText: 'Create an account or sign in to add teams and matches to your favorites.',
+    syncError: 'Favorites could not be synchronized. Some changes may not be saved.',
+    retrySync: 'Retry sync',
   },
   notFound: {
     code: '404',

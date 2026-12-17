@@ -82,7 +82,12 @@ test('API error, player height and avatar placeholder translations exist in ever
     'auth.errors.usernameTaken',
     'account.metadataSyncFailed',
     'account.profileSyncInconsistent',
+    'favorites.syncError',
+    'favorites.retrySync',
     'account.security',
+    'favorites.guestEmptyTitle',
+    'favorites.authPromptTitle',
+    'common.close',
   ]
   for (const [language, map] of Object.entries(maps)) {
     for (const key of required) {

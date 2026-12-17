@@ -35,6 +35,7 @@ import {
 } from 'recharts'
 import { getPlayer, players, squadForTeam, topAssists, topRated, topScorers } from '../data'
 import { useFootballData } from '../context/FootballDataContext'
+import { useFavorites } from '../context/FavoritesContext'
 import { axisTickStyle, chartTooltipStyle, gridStroke } from '../lib/chart'
 import { cn, formatNumber, getPlayerAttributes, localizeCountry, positionLabel } from '../lib/utils'
 import { FadeIn } from '../components/ui/FadeIn'
@@ -49,7 +50,9 @@ export function PlayerDetailPage() {
   const { playerId = 'erling-haaland' } = useParams()
   const navigate = useNavigate()
   const { getTeam, getLeague } = useFootballData()
+  const { isPlayerFavorite, togglePlayer } = useFavorites()
   const player = getPlayer(playerId)
+  const favorite = isPlayerFavorite(player.id)
   const team = getTeam(player.teamId)
   const attributes = getPlayerAttributes(player)
   const attributeData = Object.entries(attributes).map(([key, value]) => ({
@@ -122,7 +125,7 @@ export function PlayerDetailPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             <RatingRing rating={player.stats.rating} size={82} />
             <div>
               <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-muted">{t('playerDetail.seasonRating')}</p>
@@ -133,6 +136,20 @@ export function PlayerDetailPage() {
                 {t('playerDetail.appsMins', { apps: player.stats.apps, mins: formatNumber(player.stats.minutes) })}
               </p>
             </div>
+            <button
+              type="button"
+              onClick={() => togglePlayer(player.id)}
+              aria-label={favorite ? t('favorites.remove') : t('favorites.add')}
+              aria-pressed={favorite}
+              className={cn(
+                'grid h-10 w-10 shrink-0 place-items-center rounded-xl border transition',
+                favorite
+                  ? 'border-amber/30 bg-amber/10 text-amber'
+                  : 'border-white/[0.08] bg-white/[0.03] text-muted hover:border-amber/25 hover:text-amber',
+              )}
+            >
+              <Star className={cn('h-4 w-4', favorite && 'fill-current')} />
+            </button>
           </div>
         </div>
       </section>

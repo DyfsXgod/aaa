@@ -96,6 +96,7 @@ const fr = {
     stats: 'Statistiques',
     today: 'Aujourd’hui',
     tomorrow: 'Demain',
+    close: 'Fermer',
   },
   status: {
     live: 'En direct',
@@ -541,6 +542,12 @@ const fr = {
     playerDatabaseSub: 'Buts, passes décisives et profils',
     analyticsHub: 'Analyses',
     analyticsHubSub: 'Tendances de buts, xG et discipline',
+    authPromptTitle: 'Connectez-vous pour enregistrer vos favoris',
+    authPromptText: 'Créez un compte ou connectez-vous pour ajouter des équipes, matchs, joueurs et championnats à vos favoris.',
+    guestEmptyTitle: 'Aucune équipe favorite pour le moment',
+    guestEmptyText: 'Créez un compte ou connectez-vous pour ajouter des équipes et des matchs à vos favoris.',
+    syncError: 'Impossible de synchroniser les favoris. Certaines modifications n’ont peut-être pas été enregistrées.',
+    retrySync: 'Réessayer la synchronisation',
   },
   notFound: {
     code: '404',
