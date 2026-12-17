@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { parseCorsOriginPatterns, parseCorsOrigins } from "./cors";
 
 function readEnv(name: string): string | undefined {
   const value = process.env[name];
@@ -39,15 +40,6 @@ function parseIntegerInRange(
   return parsed;
 }
 
-function parseCorsOrigins(value: string | undefined): string[] {
-  if (!value) return ["http://localhost:5173"];
-  const origins = value.split(",").map((origin) => origin.trim()).filter(Boolean);
-  if (origins.length === 0) {
-    throw new Error("CORS_ORIGIN must contain at least one origin or be omitted");
-  }
-  return origins;
-}
-
 function isLocalDatabaseHost(databaseUrl: string): boolean {
   try {
     const host = new URL(databaseUrl).hostname.toLowerCase();
@@ -65,6 +57,7 @@ export const config = {
   port: parsePort(readEnv("PORT"), 4000),
   databaseUrl,
   corsOrigins: parseCorsOrigins(readEnv("CORS_ORIGIN")),
+  corsOriginPatterns: parseCorsOriginPatterns(readEnv("CORS_ORIGIN_PATTERNS")),
   dbSsl: dbSslOverride ?? (databaseUrl ? !isLocalDatabaseHost(databaseUrl) : false),
   footballApi: {
     key: readEnv("FOOTBALL_API_KEY"),

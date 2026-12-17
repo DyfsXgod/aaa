@@ -1,13 +1,15 @@
 ﻿import cors, { type CorsOptions } from "cors";
 import express, { type Application, type Request, type Response } from "express";
+import { isCorsOriginAllowed } from "./config/cors";
 import { config } from "./config/env";
 import { errorHandler, notFoundHandler } from "./middleware/error";
 import { apiRouter } from "./routes";
 
 const corsOptions: CorsOptions = {
   origin(origin, callback) {
-    // Allow non-browser tools (no Origin header), same-origin calls, and configured origins.
-    if (!origin || config.corsOrigins.includes(origin)) {
+    // Allow non-browser tools (no Origin header), same-origin calls, exact
+    // configured origins, and controlled HTTPS patterns.
+    if (isCorsOriginAllowed(origin, config.corsOrigins, config.corsOriginPatterns)) {
       callback(null, true);
       return;
     }
