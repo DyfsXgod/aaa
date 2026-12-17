@@ -1,5 +1,9 @@
 import "dotenv/config";
-import { parseCorsOriginPatterns, parseCorsOrigins } from "./cors";
+import {
+  parseCorsDevOrigins,
+  parseCorsOriginPatterns,
+  parseCorsOrigins,
+} from "./cors";
 
 function readEnv(name: string): string | undefined {
   const value = process.env[name];
@@ -58,6 +62,7 @@ export const config = {
   databaseUrl,
   corsOrigins: parseCorsOrigins(readEnv("CORS_ORIGIN")),
   corsOriginPatterns: parseCorsOriginPatterns(readEnv("CORS_ORIGIN_PATTERNS")),
+  corsDevOrigins: parseCorsDevOrigins(readEnv("CORS_DEV_ORIGINS")),
   dbSsl: dbSslOverride ?? (databaseUrl ? !isLocalDatabaseHost(databaseUrl) : false),
   footballApi: {
     key: readEnv("FOOTBALL_API_KEY"),
