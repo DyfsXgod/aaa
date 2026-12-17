@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 import { queryOne, queryRows } from "../db/query";
 import { withTransaction } from "../db/transaction";
+import { AppError } from "../middleware/error";
 
 export type FavoriteType = "team" | "player" | "league" | "match";
 
@@ -35,6 +36,12 @@ export interface ProfileUpdate {
  * when handled by different backend instances.
  */
 const FAVORITES_LOCK_NAMESPACE = 7482001;
+/** Advisory-lock namespace for case-insensitive username reservation. */
+const USERNAME_LOCK_NAMESPACE = 7482002;
+
+function usernameTakenError(): AppError {
+  return new AppError("Username is already taken", { statusCode: 409, expose: true });
+}
 
 export async function getProfile(userId: string): Promise<ProfileRow | null> {
   return queryOne<ProfileRow>(
@@ -60,40 +67,99 @@ export async function ensureProfile(userId: string): Promise<ProfileRow> {
   );
 }
 
-export async function updateProfile(userId: string, update: ProfileUpdate): Promise<ProfileRow> {
-  await ensureProfile(userId);
-
-  const assignments: string[] = [];
-  const values: unknown[] = [userId];
-
-  if (update.username !== undefined) {
-    values.push(update.username);
-    assignments.push(`username = $${values.length}`);
-  }
-  if (update.avatarUrl !== undefined) {
-    values.push(update.avatarUrl);
-    assignments.push(`avatar_url = $${values.length}`);
-  }
-  if (update.language !== undefined) {
-    values.push(update.language);
-    assignments.push(`language = $${values.length}`);
-  }
-
-  if (assignments.length === 0) {
-    const existing = await getProfile(userId);
-    return existing ?? { user_id: userId, username: null, avatar_url: null, language: null };
-  }
-
-  assignments.push("updated_at = now()");
-  const row = await queryOne<ProfileRow>(
-    `UPDATE profiles
-     SET ${assignments.join(", ")}
-     WHERE user_id = $1
-     RETURNING user_id, username, avatar_url, language`,
-    values,
+export async function isUsernameAvailable(username: string, excludeUserId?: string): Promise<boolean> {
+  // Use PostgreSQL lower() as the single source of truth for comparison so the
+  // availability check matches the unique index on lower(username) and the
+  // transactional advisory-lock check below.
+  const candidate = username.trim();
+  const row = await queryOne<{ user_id: string }>(
+    `SELECT user_id
+     FROM profiles
+     WHERE lower(username) = lower($1)
+       AND ($2::uuid IS NULL OR user_id <> $2::uuid)
+     LIMIT 1`,
+    [candidate, excludeUserId ?? null],
   );
-  if (!row) throw new Error("Failed to update profile");
-  return row;
+  return !row;
+}
+
+export async function updateProfile(userId: string, update: ProfileUpdate): Promise<ProfileRow> {
+  return withTransaction(async (client) => {
+    await client.query(
+      `INSERT INTO profiles (user_id)
+       VALUES ($1)
+       ON CONFLICT (user_id) DO NOTHING`,
+      [userId],
+    );
+
+    if (update.username !== undefined && update.username !== null) {
+      const candidate = update.username.trim();
+      // Serialize competing reservations even before the DB unique index is
+      // applied. Both the lock key and conflict check use PostgreSQL lower()
+      // so they always match the prepared unique index on lower(username).
+      await client.query(`SELECT pg_advisory_xact_lock($1, hashtext(lower($2)))`, [
+        USERNAME_LOCK_NAMESPACE,
+        candidate,
+      ]);
+      const conflict = await client.query(
+        `SELECT 1
+         FROM profiles
+         WHERE lower(username) = lower($1)
+           AND user_id <> $2
+         LIMIT 1`,
+        [candidate, userId],
+      );
+      if ((conflict.rowCount ?? 0) > 0) throw usernameTakenError();
+    }
+
+    const assignments: string[] = [];
+    const values: unknown[] = [userId];
+
+    if (update.username !== undefined) {
+      values.push(update.username);
+      assignments.push(`username = $${values.length}`);
+    }
+    if (update.avatarUrl !== undefined) {
+      values.push(update.avatarUrl);
+      assignments.push(`avatar_url = $${values.length}`);
+    }
+    if (update.language !== undefined) {
+      values.push(update.language);
+      assignments.push(`language = $${values.length}`);
+    }
+
+    if (assignments.length === 0) {
+      const existing = await client.query<ProfileRow>(
+        `SELECT user_id, username, avatar_url, language
+         FROM profiles
+         WHERE user_id = $1`,
+        [userId],
+      );
+      return existing.rows[0] ?? {
+        user_id: userId,
+        username: null,
+        avatar_url: null,
+        language: null,
+      };
+    }
+
+    assignments.push("updated_at = now()");
+    try {
+      const result = await client.query<ProfileRow>(
+        `UPDATE profiles
+         SET ${assignments.join(", ")}
+         WHERE user_id = $1
+         RETURNING user_id, username, avatar_url, language`,
+        values,
+      );
+      const row = result.rows[0];
+      if (!row) throw new Error("Failed to update profile");
+      return row;
+    } catch (error) {
+      if ((error as { code?: string }).code === "23505") throw usernameTakenError();
+      throw error;
+    }
+  });
 }
 
 export async function getFavorites(userId: string): Promise<FavoriteRow[]> {

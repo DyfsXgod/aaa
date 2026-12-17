@@ -4,6 +4,7 @@ import { ok } from "../utils/http";
 import { AppError } from "../middleware/error";
 import { requireAuth } from "../middleware/auth";
 import { getRequiredParam } from "../utils/params";
+import { validateUsername, USERNAME_MAX_LENGTH, USERNAME_MIN_LENGTH } from "../services/username";
 import {
   addFavorite,
   ensureProfile,
@@ -21,7 +22,6 @@ const FAVORITE_TYPES = new Set<FavoriteType>(["team", "player", "league", "match
 const ALLOWED_LANGUAGES = new Set(["ru", "en", "es", "pt", "fr"]);
 const MAX_FAVORITES = 500;
 const MAX_FAVORITE_ID_LENGTH = 100;
-const MAX_USERNAME_LENGTH = 60;
 const MAX_AVATAR_URL_LENGTH = 2048;
 
 function getUserId(res: { locals: { userId?: string } }): string {
@@ -96,6 +96,24 @@ function parseNullableStringField(
   return trimmed;
 }
 
+function parseUsername(value: unknown): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (typeof value !== "string") {
+    throw new AppError("Username must be a string or null", { statusCode: 400, expose: true });
+  }
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const validation = validateUsername(trimmed);
+  if (!validation.ok) {
+    throw new AppError(
+      `Username must be ${USERNAME_MIN_LENGTH}-${USERNAME_MAX_LENGTH} characters using letters, numbers, or underscores`,
+      { statusCode: 400, expose: true },
+    );
+  }
+  return validation.username;
+}
+
 function parseAvatarUrl(value: unknown): string | null | undefined {
   const text = parseNullableStringField(value, "avatarUrl", MAX_AVATAR_URL_LENGTH);
   if (text === undefined || text === null) return text;
@@ -157,7 +175,7 @@ meRouter.patch(
 
     // Partial update semantics: missing key = leave unchanged; null / empty
     // string = clear the stored value.
-    const username = parseNullableStringField(body.username, "username", MAX_USERNAME_LENGTH);
+    const username = parseUsername(body.username);
     const avatarUrl = parseAvatarUrl(body.avatarUrl);
     const language = parseLanguage(body.language);
 
