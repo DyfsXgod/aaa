@@ -6,10 +6,6 @@ import { standingsRouter } from "./standings";
 import { matchesRouter } from "./matches";
 import { meRouter } from "./me";
 import { usernamesRouter } from "./usernames";
-import {
-  DB_IDENTITY_DIAGNOSTICS_PATH,
-  dbIdentityDiagnosticsRouter,
-} from "./dbIdentityDiagnostics";
 
 export const apiRouter = Router();
 
@@ -20,4 +16,3 @@ apiRouter.use(standingsRouter);
 apiRouter.use(matchesRouter);
 apiRouter.use("/usernames", usernamesRouter);
 apiRouter.use("/me", meRouter);
-apiRouter.use(DB_IDENTITY_DIAGNOSTICS_PATH, dbIdentityDiagnosticsRouter);
