@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import { getLeagues, getMatches, getStandings, getTeams } from '../api/football'
+import { separateMatchesByProvider } from '../lib/matchSource'
 import i18n from '../i18n'
 import {
   leagues as demoLeagues,
@@ -27,6 +28,7 @@ export interface FootballDataContextValue {
   leagues: League[]
   teams: Team[]
   matches: Match[]
+  demoMatches: Match[]
   standings: Record<string, StandingRow[]>
   players: Player[]
   loading: boolean
@@ -211,12 +213,15 @@ export function FootballDataProvider({ children }: { children: ReactNode }) {
 
     const getTeam = (id: string): Team => teamById.get(id) ?? teams[0] ?? getDemoTeam(id)
     const getLeague = (id: string): League => leagueById.get(id) ?? leagues[0] ?? getDemoLeague(id)
-    const liveMatches = matches.filter((match) => match.status === 'live' || match.status === 'halftime')
-    const todayMatches = matches.filter((match) => match.dateLabel === 'Today')
-    const upcomingMatches = matches.filter((match) => match.status === 'scheduled' && match.dateLabel !== 'Today')
-    const finishedMatches = matches.filter((match) => match.status === 'finished')
+    // Demo fixtures (provider null) stay in the DB for lookup, but once real
+    // provider matches exist they must not mix into lists or statistics.
+    const { visible: visibleMatches, demo: demoOnlyMatches } = separateMatchesByProvider(matches)
+    const liveMatches = visibleMatches.filter((match) => match.status === 'live' || match.status === 'halftime')
+    const todayMatches = visibleMatches.filter((match) => match.dateLabel === 'Today')
+    const upcomingMatches = visibleMatches.filter((match) => match.status === 'scheduled' && match.dateLabel !== 'Today')
+    const finishedMatches = visibleMatches.filter((match) => match.status === 'finished')
     const totalGoals = () =>
-      matches
+      visibleMatches
         .filter((match) => match.status === 'finished' || match.status === 'live' || match.status === 'halftime')
         .reduce((total, match) => total + match.homeScore + match.awayScore, 0)
 
@@ -225,7 +230,8 @@ export function FootballDataProvider({ children }: { children: ReactNode }) {
     return {
       leagues,
       teams,
-      matches,
+      matches: visibleMatches,
+      demoMatches: demoOnlyMatches,
       standings,
       players,
       loading,

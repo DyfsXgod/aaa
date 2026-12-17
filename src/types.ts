@@ -100,6 +100,7 @@ export interface Match {
   events: MatchEvent[]
   stats: MatchStats
   featured?: boolean
+  provider?: string | null
 }
 
 export interface StandingRow {

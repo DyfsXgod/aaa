@@ -37,11 +37,14 @@ export function MatchDetailPage() {
   const { t } = useTranslation()
   const { matchId = 'm-live-1' } = useParams()
   const navigate = useNavigate()
-  const { getTeam, getLeague, matches, standings } = useFootballData()
+  const { getTeam, getLeague, matches, demoMatches, standings } = useFootballData()
   const { isMatchFavorite, toggleMatch } = useFavorites()
   const [copied, setCopied] = useState(false)
 
-  const match = matches.find((item) => item.id === matchId) ?? matchById.get(matchId)
+  const match =
+    matches.find((item) => item.id === matchId) ??
+    demoMatches.find((item) => item.id === matchId) ??
+    matchById.get(matchId)
 
   if (!match) {
     return (
