@@ -2,22 +2,34 @@
 import { queryOne, queryRows } from "../db/query";
 import { mapTeamRow, TeamDto, TeamRow } from "./mappers";
 
+
 export async function listTeams(filters: { leagueId?: string }): Promise<TeamDto[]> {
-  const values: unknown[] = [];
-  const where: string[] = [];
+  let rows: TeamRow[];
 
   if (filters.leagueId) {
-    values.push(filters.leagueId);
-    where.push(`league_id = $${values.length}`);
+    rows = await queryRows<TeamRow>(
+      `SELECT
+         t.id, t.name, t.short_name, t.code,
+         tl.league_id,
+         t.city, t.stadium, t.founded, t.coach,
+         t.logo_url, t.primary_color, t.secondary_color,
+         t.accent_color, t.form
+       FROM teams t
+       INNER JOIN team_leagues tl ON tl.team_id = t.id
+       WHERE tl.league_id = $1
+       ORDER BY t.name ASC`,
+      [filters.leagueId],
+    );
+  } else {
+    rows = await queryRows<TeamRow>(
+      `SELECT
+         id, name, short_name, code, league_id,
+         city, stadium, founded, coach, logo_url,
+         primary_color, secondary_color, accent_color, form
+       FROM teams
+       ORDER BY league_id ASC, name ASC`,
+    );
   }
-
-  const rows = await queryRows<TeamRow>(
-    `SELECT id, name, short_name, code, league_id, city, stadium, founded, coach, logo_url, primary_color, secondary_color, accent_color, form
-     FROM teams
-     ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
-     ORDER BY league_id ASC, name ASC`,
-    values,
-  );
 
   return rows.map(mapTeamRow);
 }

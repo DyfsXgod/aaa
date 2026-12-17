@@ -17,7 +17,8 @@
     "db:test-direct": "tsx database/test-direct-connection.ts",
     "db:test-pooler": "tsx database/test-pooler-connection.ts",
     "db:test-write": "tsx database/test-pooler-write.ts",
-    "db:test-transaction-pooler": "tsx database/test-transaction-pooler.ts"
+    "db:test-transaction-pooler": "tsx database/test-transaction-pooler.ts",
+    "sync:pitchapi": "tsx src/cli/syncPitchApi.ts"
   },
   "dependencies": {
     "cors": "^2.8.5",

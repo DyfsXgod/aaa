@@ -11,7 +11,7 @@ import {
 
 const MATCH_SELECT = `
   SELECT id, league_id, home_team_id, away_team_id, status, minute, date_label, time_label, kickoff_at, venue,
-         home_score, away_score, halftime_home_score, halftime_away_score, featured
+         home_score, away_score, halftime_home_score, halftime_away_score, featured, provider
   FROM matches`;
 
 export async function listMatches(filters: { leagueId?: string; status?: string }): Promise<MatchDto[]> {
@@ -66,11 +66,9 @@ export async function listMatches(filters: { leagueId?: string; status?: string 
 
   return rows.map((row) => {
     const events = eventsByMatch.get(row.id) ?? [];
-    const stats = statsByMatch.get(row.id);
-    if (!stats) {
-      throw new Error(`Missing match_stats row for match ${row.id}`);
-    }
-    return mapMatchRow(row, events, stats);
+    // Statistics are optional for real provider data; the DTO keeps the same
+    // shape and falls back to zeroes when the provider has no stats row.
+    return mapMatchRow(row, events, statsByMatch.get(row.id) ?? null);
   });
 }
 
@@ -94,9 +92,9 @@ export async function getMatchById(id: string): Promise<MatchDto | null> {
     [id],
   );
 
-  if (!statsRow) {
-    throw new Error(`Missing match_stats row for match ${id}`);
-  }
-
-  return mapMatchRow(row, eventRows.map(mapMatchEventRow), mapMatchStatsRow(statsRow));
+  return mapMatchRow(
+    row,
+    eventRows.map(mapMatchEventRow),
+    statsRow ? mapMatchStatsRow(statsRow) : null,
+  );
 }

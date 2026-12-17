@@ -86,6 +86,7 @@ export interface MatchDto {
   events: MatchEventDto[];
   stats: MatchStatsDto;
   featured?: boolean;
+  provider: string | null;
 }
 
 export interface LeagueRow {
@@ -110,7 +111,7 @@ export interface TeamRow {
   league_id: string;
   city: string;
   stadium: string;
-  founded: number | string;
+  founded: number | string | null;
   coach: string;
   logo_url: string | null;
   primary_color: string;
@@ -143,11 +144,12 @@ export interface MatchRowDb {
   time_label: string;
   kickoff_at: Date | string;
   venue: string;
-  home_score: number | string;
-  away_score: number | string;
+  home_score: number | string | null;
+  away_score: number | string | null;
   halftime_home_score: number | string | null;
   halftime_away_score: number | string | null;
   featured: boolean;
+  provider: string | null;
 }
 
 export interface MatchEventRowDb {
@@ -253,7 +255,7 @@ export function mapTeamRow(row: TeamRow): TeamDto {
     leagueId: row.league_id,
     city: row.city,
     stadium: row.stadium,
-    founded: toNumber(row.founded, "teams.founded"),
+    founded: toNullableNumber(row.founded, "teams.founded") ?? 0,
     coach: row.coach,
     logoUrl: row.logo_url,
     colors: {
@@ -295,6 +297,25 @@ function pair(home: unknown, away: unknown, field: string): [number, number] {
   return [toNumber(home, `${field}_home`), toNumber(away, `${field}_away`)];
 }
 
+/**
+ * API-Football does not publish statistics for every fixture. The public JSON
+ * contract keeps a full stats object, so a missing row is represented as
+ * zeroes instead of failing the whole match list.
+ */
+export function emptyMatchStats(): MatchStatsDto {
+  return {
+    possession: [0, 0],
+    shots: [0, 0],
+    shotsOnTarget: [0, 0],
+    corners: [0, 0],
+    fouls: [0, 0],
+    offsides: [0, 0],
+    yellowCards: [0, 0],
+    redCards: [0, 0],
+    xG: [0, 0],
+  };
+}
+
 export function mapMatchStatsRow(row: MatchStatsRowDb): MatchStatsDto {
   return {
     possession: pair(row.possession_home, row.possession_away, "match_stats.possession"),
@@ -309,7 +330,7 @@ export function mapMatchStatsRow(row: MatchStatsRowDb): MatchStatsDto {
   };
 }
 
-export function mapMatchRow(row: MatchRowDb, events: MatchEventDto[], stats: MatchStatsDto): MatchDto {
+export function mapMatchRow(row: MatchRowDb, events: MatchEventDto[], stats: MatchStatsDto | null): MatchDto {
   const halftimeHome = toNullableNumber(row.halftime_home_score, "matches.halftime_home_score");
   const halftimeAway = toNullableNumber(row.halftime_away_score, "matches.halftime_away_score");
   const minute = toNullableNumber(row.minute, "matches.minute");
@@ -328,11 +349,12 @@ export function mapMatchRow(row: MatchRowDb, events: MatchEventDto[], stats: Mat
     time: row.time_label,
     kickoff: toIsoString(row.kickoff_at),
     venue: row.venue,
-    homeScore: toNumber(row.home_score, "matches.home_score"),
-    awayScore: toNumber(row.away_score, "matches.away_score"),
+    homeScore: toNullableNumber(row.home_score, "matches.home_score") ?? 0,
+    awayScore: toNullableNumber(row.away_score, "matches.away_score") ?? 0,
     ...(halftime ? { halftime } : {}),
     events,
-    stats,
+    stats: stats ?? emptyMatchStats(),
     ...(row.featured ? { featured: true } : {}),
+    provider: row.provider ?? null,
   };
 }
