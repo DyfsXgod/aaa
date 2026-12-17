@@ -1,18 +1,41 @@
 ﻿import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { CalendarDays, LogOut, Mail, Star, Trash2, Trophy, Users } from 'lucide-react'
+import {
+  CalendarDays,
+  CheckCircle2,
+  Loader2,
+  LockKeyhole,
+  LogOut,
+  Mail,
+  Send,
+  ShieldCheck,
+  Star,
+  Trash2,
+  Trophy,
+  Users,
+} from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useFavorites } from '../context/FavoritesContext'
-import { fetchProfile, updateProfile } from '../api/me'
+import { fetchProfile, updateProfile, MeApiError } from '../api/me'
 import { saveProfileForUser, type ProfileSaveOutcome } from '../api/profileSave'
+import { USERNAME_MAX_LENGTH, validateUsernameInput } from '../lib/authValidation'
 import { LANGUAGES, LANGUAGE_STORAGE_KEY, persistLanguage, type LanguageCode } from '../i18n'
 import { useLanguageSync } from '../i18n/useLanguageSync'
 
 export function AccountPage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
-  const { user, session, configured, loading: authLoading, signOut } = useAuth()
+  const {
+    user,
+    session,
+    configured,
+    loading: authLoading,
+    signOut,
+    resendVerificationEmail,
+    syncUsernameMetadata,
+    clearPendingSignUp,
+  } = useAuth()
   const { changeLanguage, syncError: languageSyncError, resetSyncError } = useLanguageSync()
   const { teamIds, matchIds, playerIds, leagueIds, favoriteCount, clearAll } = useFavorites()
   const [username, setUsername] = useState('')
@@ -20,8 +43,12 @@ export function AccountPage() {
   const [loadingProfile, setLoadingProfile] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
-  const [profileError, setProfileError] = useState<'load' | 'save' | null>(null)
+  const [profileError, setProfileError] = useState<'load' | 'save' | 'metadata' | 'inconsistent' | null>(null)
+  const [usernameError, setUsernameError] = useState<'invalid' | 'taken' | null>(null)
+  const [resendState, setResendState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle')
+  const [resendMessage, setResendMessage] = useState<string | null>(null)
   const activeUserIdRef = useRef<string | null>(null)
+  const savedUsernameRef = useRef<string | null>(null)
   const mountedRef = useRef(true)
   const signOutPendingRef = useRef(false)
   activeUserIdRef.current = user?.id ?? null
@@ -39,8 +66,12 @@ export function AccountPage() {
     setSaving(false)
     setSaved(false)
     setProfileError(null)
+    setUsernameError(null)
+    setResendState('idle')
+    setResendMessage(null)
     setUsername('')
     setAvatarUrl('')
+    savedUsernameRef.current = null
     if (!requestedUserId) {
       setLoadingProfile(false)
       return () => { active = false }
@@ -54,6 +85,7 @@ export function AccountPage() {
     void fetchProfile(fetchOptions)
       .then((profile) => {
         if (!active || activeUserIdRef.current !== requestedUserId) return
+        savedUsernameRef.current = profile.username ?? null
         setUsername(profile.username ?? '')
         setAvatarUrl(profile.avatarUrl ?? '')
         let hasLocalLanguage = false
@@ -120,6 +152,7 @@ export function AccountPage() {
   const displayName = username.trim() || (user.user_metadata?.full_name as string | undefined) || user.email?.split('@')[0] || ''
   const initials = displayName.charAt(0).toUpperCase() || 'U'
   const avatarIsUrl = /^https?:\/\//i.test(avatarUrl.trim())
+  const emailConfirmed = Boolean(user.email_confirmed_at)
   const memberSince = user.created_at
     ? new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(new Date(user.created_at))
     : null
@@ -134,6 +167,11 @@ export function AccountPage() {
   const saveProfile = async () => {
     if (profileError === 'load' || loadingProfile || saving) return
     const requestUserId = user?.id ?? null
+    const trimmedUsername = username.trim()
+    if (trimmedUsername && !validateUsernameInput(trimmedUsername).valid) {
+      setUsernameError('invalid')
+      return
+    }
     if (
       !requestUserId ||
       !session ||
@@ -149,6 +187,7 @@ export function AccountPage() {
     setSaving(true)
     setSaved(false)
     setProfileError(null)
+    setUsernameError(null)
     resetSyncError()
 
     let outcome: ProfileSaveOutcome
@@ -161,11 +200,16 @@ export function AccountPage() {
           userId: requestUserId,
           accessToken: requestAccessToken,
           payload: {
-            username: username.trim() || null,
+            username: trimmedUsername || null,
             avatarUrl: avatarUrl.trim() || null,
           },
+          previousUsername: savedUsernameRef.current,
         },
         (ownerId) => mountedRef.current && activeUserIdRef.current === ownerId,
+        {
+          syncUsernameMetadata: (username, expectedUserId) =>
+            syncUsernameMetadata(username, expectedUserId),
+        },
       )
     } catch (error) {
       outcome = { status: 'error', error }
@@ -174,13 +218,57 @@ export function AccountPage() {
     if (!mountedRef.current || activeUserIdRef.current !== requestUserId) return
     if (outcome.status === 'stale') return
     if (outcome.status === 'applied') {
+      savedUsernameRef.current = outcome.username ?? null
       setUsername(outcome.username ?? '')
       setAvatarUrl(outcome.avatarUrl ?? '')
+      setUsernameError(null)
       setSaved(true)
+      clearPendingSignUp()
+    } else if (outcome.status === 'metadata-error') {
+      if (outcome.applied) {
+        savedUsernameRef.current = outcome.applied.username ?? null
+        setUsername(outcome.applied.username ?? '')
+        setAvatarUrl(outcome.applied.avatarUrl ?? '')
+        setUsernameError(null)
+        clearPendingSignUp()
+      }
+      setSaved(false)
+      setProfileError('metadata')
+    } else if (outcome.status === 'inconsistent') {
+      setSaved(false)
+      setProfileError('inconsistent')
     } else {
-      setProfileError('save')
+      const status = outcome.error instanceof MeApiError ? outcome.error.status : undefined
+      const message = outcome.error instanceof Error ? outcome.error.message.toLowerCase() : ''
+      if (status === 409) {
+        setUsernameError('taken')
+      } else if (status === 400 && message.includes('username')) {
+        setUsernameError('invalid')
+      } else {
+        setProfileError('save')
+      }
     }
     setSaving(false)
+  }
+
+  const handleResendVerification = async () => {
+    if (resendState === 'sending' || emailConfirmed) return
+    setResendState('sending')
+    setResendMessage(null)
+    try {
+      const result = await resendVerificationEmail()
+      if (result.ok) {
+        setResendState('sent')
+        setResendMessage(result.message)
+      } else {
+        setResendState('error')
+        setResendMessage(result.message)
+      }
+    } catch (error) {
+      console.error('[auth] resend verification failed', error)
+      setResendState('error')
+      setResendMessage('auth.errors.resendFailed')
+    }
   }
 
   const handleSignOut = async () => {
@@ -270,12 +358,21 @@ export function AccountPage() {
             </span>
             <input
               value={username}
-              onChange={(event) => setUsername(event.target.value)}
+              onChange={(event) => {
+                setUsername(event.target.value)
+                if (usernameError) setUsernameError(null)
+              }}
               placeholder={t('account.username')}
-              maxLength={60}
+              maxLength={USERNAME_MAX_LENGTH}
               disabled={loadingProfile}
-              className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-sm text-white outline-none transition focus:border-accent/40 disabled:opacity-60"
+              aria-invalid={usernameError !== null}
+              className={`w-full rounded-xl border bg-white/[0.03] px-4 py-3 text-sm text-white outline-none transition focus:border-accent/40 disabled:opacity-60 ${usernameError ? 'border-danger/40' : 'border-white/[0.08]'}`}
             />
+            {usernameError && (
+              <span role="alert" className="mt-1.5 block text-[11px] text-danger">
+                {usernameError === 'taken' ? t('account.usernameTaken') : t('account.usernameInvalid')}
+              </span>
+            )}
           </label>
 
           <label className="mt-4 block">
@@ -321,7 +418,13 @@ export function AccountPage() {
           </button>
           {visibleProfileError && (
             <p role="alert" className="mt-3 text-xs text-danger">
-              {visibleProfileError === 'load' ? t('account.loadFailed') : t('account.saveFailed')}
+              {visibleProfileError === 'load'
+                ? t('account.loadFailed')
+                : visibleProfileError === 'metadata'
+                  ? t('account.metadataSyncFailed')
+                  : visibleProfileError === 'inconsistent'
+                    ? t('account.profileSyncInconsistent')
+                    : t('account.saveFailed')}
             </p>
           )}
         </section>
@@ -354,6 +457,70 @@ export function AccountPage() {
             >
               {t('favorites.title')}
             </Link>
+          </div>
+
+          <div className="rounded-2xl border border-white/[0.07] bg-panel p-5 sm:p-6">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="font-display text-lg font-bold text-white">{t('account.security')}</h2>
+                <p className="mt-1 text-xs leading-relaxed text-muted">{t('account.securityHint')}</p>
+              </div>
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-accent/15 bg-accent/10 text-accent">
+                <ShieldCheck className="h-4 w-4" />
+              </span>
+            </div>
+
+            <div className="mt-5 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+                {t('account.emailStatus')}
+              </p>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <span className="flex min-w-0 items-center gap-1.5 truncate text-[12px] font-medium text-slate-200">
+                  <Mail className="h-3.5 w-3.5 shrink-0 text-muted" />
+                  {user.email}
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] ${
+                    emailConfirmed
+                      ? 'border-accent/20 bg-accent/10 text-accent'
+                      : 'border-amber/20 bg-amber/10 text-amber'
+                  }`}
+                >
+                  {emailConfirmed ? <CheckCircle2 className="h-3 w-3" /> : <ShieldCheck className="h-3 w-3" />}
+                  {emailConfirmed ? t('account.emailConfirmed') : t('account.emailNotConfirmed')}
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              {!emailConfirmed && (
+                <button
+                  type="button"
+                  onClick={() => void handleResendVerification()}
+                  disabled={resendState === 'sending'}
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-2.5 text-xs font-semibold text-slate-200 transition hover:border-accent/30 hover:text-accent disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {resendState === 'sending' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                  {resendState === 'sending' ? t('auth.sending') : t('account.resendEmail')}
+                </button>
+              )}
+              <Link
+                to="/account/reset"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-2.5 text-xs font-semibold text-slate-300 transition hover:border-accent/30 hover:text-accent"
+              >
+                <LockKeyhole className="h-3.5 w-3.5" />
+                {t('account.changePassword')}
+              </Link>
+            </div>
+
+            {resendMessage && (
+              <p
+                role={resendState === 'error' ? 'alert' : 'status'}
+                className={`mt-3 text-xs ${resendState === 'error' ? 'text-danger' : 'text-accent'}`}
+              >
+                {t(resendMessage)}
+              </p>
+            )}
           </div>
         </section>
       </div>
