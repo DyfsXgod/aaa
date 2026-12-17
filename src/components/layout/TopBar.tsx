@@ -22,21 +22,33 @@ import { useFootballData } from '../../context/FootballDataContext'
 import { useFavorites } from '../../context/FavoritesContext'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { SearchPalette } from './SearchPalette'
-import { fetchProfile } from '../../api/me'
+import { getAvatarPresentation, getProfileDisplay } from '../../lib/profileData'
+import { useCurrentProfile } from '../../lib/useCurrentProfile'
 
 export function TopBar({ onOpenNav }: { onOpenNav: () => void }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { liveMatches } = useFootballData()
   const { favoriteCount } = useFavorites()
-  const { user, session, configured, signOut } = useAuth()
-  const [profileName, setProfileName] = useState('')
-  const [profileAvatar, setProfileAvatar] = useState('')
+  const { user, configured, loading: authLoading, signOut } = useAuth()
+  const [avatarFailed, setAvatarFailed] = useState(false)
+  const currentProfile = useCurrentProfile(user?.id ?? null, authLoading)
   const metadataName = (user?.user_metadata?.full_name as string | undefined)?.trim()
-  const displayName = user
-    ? profileName.trim() || metadataName || user.email?.split('@')[0] || t('profile.user')
-    : ''
+  const profileDisplay = getProfileDisplay({
+    userId: user?.id ?? null,
+    authLoading,
+    profileState: currentProfile,
+    metadataName,
+    email: user?.email,
+    fallbackName: t('profile.user'),
+  })
+  const avatarPresentation = getAvatarPresentation(profileDisplay, avatarFailed)
+  const showUserSkeleton =
+    authLoading || Boolean(user && profileDisplay.showSkeleton)
+  const displayName = profileDisplay.displayName
   const initials = user ? displayName.charAt(0).toUpperCase() || 'U' : ''
+  const avatarSrc =
+    avatarPresentation.kind === 'image' ? avatarPresentation.src : null
   const [searchOpen, setSearchOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const profileRef = useRef<HTMLDivElement>(null)
@@ -53,29 +65,12 @@ export function TopBar({ onOpenNav }: { onOpenNav: () => void }) {
   }, [])
 
   useEffect(() => {
-    let active = true
-    const requestedUserId = user?.id ?? null
-    setProfileName('')
-    setProfileAvatar('')
-    if (!requestedUserId) return () => { active = false }
-    const requestSession =
-      session && session.user?.id === requestedUserId ? session : null
-    const fetchOptions = requestSession?.access_token
-      ? { accessToken: requestSession.access_token }
-      : undefined
-    void fetchProfile(fetchOptions)
-      .then((profile) => {
-        if (!active || activeUserIdRef.current !== requestedUserId) return
-        setProfileName(profile.username ?? '')
-        setProfileAvatar(profile.avatarUrl ?? '')
-      })
-      .catch((error) => {
-        if (active && activeUserIdRef.current === requestedUserId) {
-          console.error('[profile] failed to load profile', error)
-        }
-      })
-    return () => { active = false }
+    setProfileOpen(false)
   }, [user?.id])
+
+  useEffect(() => {
+    setAvatarFailed(false)
+  }, [profileDisplay.avatarUrl, user?.id])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -184,7 +179,26 @@ export function TopBar({ onOpenNav }: { onOpenNav: () => void }) {
 
             <div className="mx-0.5 hidden h-7 w-px bg-white/[0.07] sm:block" />
 
-            {user ? (
+            {showUserSkeleton ? (
+              <div
+                className="flex items-center gap-2 rounded-xl p-1"
+                role="status"
+                aria-label={t('account.profileLoading')}
+              >
+                <span
+                  className="h-8 w-8 shrink-0 animate-pulse rounded-full bg-white/[0.08]"
+                  aria-hidden="true"
+                />
+                <span className="hidden xl:block" aria-hidden="true">
+                  <span className="block h-3 w-20 max-w-[130px] animate-pulse rounded bg-white/[0.08]" />
+                  <span className="mt-1.5 block h-2 w-14 animate-pulse rounded bg-white/[0.05]" />
+                </span>
+                <span
+                  className="hidden h-3.5 w-3.5 animate-pulse rounded bg-white/[0.05] sm:block"
+                  aria-hidden="true"
+                />
+              </div>
+            ) : user ? (
             <div ref={profileRef} className="relative">
               <button
                 type="button"
@@ -197,12 +211,13 @@ export function TopBar({ onOpenNav }: { onOpenNav: () => void }) {
                 aria-expanded={profileOpen}
               >
                 <span className="relative grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-[#e0f7e8] to-[#8fd9ae] font-display text-[10px] font-extrabold text-[#0a1a10] ring-2 ring-white/10">
-                  {user && profileAvatar ? (
+                  {avatarSrc ? (
                     <img
-                      src={profileAvatar}
+                      src={avatarSrc}
                       alt=""
                       className="h-full w-full object-cover"
                       referrerPolicy="no-referrer"
+                      onError={() => setAvatarFailed(true)}
                     />
                   ) : user ? (
                     initials

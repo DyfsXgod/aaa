@@ -21,7 +21,8 @@ import { cn } from '../../lib/utils'
 import { useAuth } from '../../context/AuthContext'
 import { useFootballData } from '../../context/FootballDataContext'
 import { useFavorites } from '../../context/FavoritesContext'
-import { fetchProfile } from '../../api/me'
+import { getAvatarPresentation, getProfileDisplay } from '../../lib/profileData'
+import { useCurrentProfile } from '../../lib/useCurrentProfile'
 import { Logo } from '../ui/Logo'
 import { TeamCrest } from '../ui/TeamCrest'
 
@@ -89,38 +90,35 @@ function NavRow({ item, onNavigate }: { item: NavItem; onNavigate: () => void })
 
 export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation()
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const { getTeam, liveMatches } = useFootballData()
   const { teamIds, favoriteCount } = useFavorites()
-  const [profileName, setProfileName] = useState('')
-  const [profileAvatar, setProfileAvatar] = useState('')
+  const [avatarFailed, setAvatarFailed] = useState(false)
+  const currentProfile = useCurrentProfile(user?.id ?? null, authLoading)
+  const metadataName = (user?.user_metadata?.full_name as string | undefined)?.trim()
+  const profileDisplay = getProfileDisplay({
+    userId: user?.id ?? null,
+    authLoading,
+    profileState: currentProfile,
+    metadataName,
+    email: user?.email,
+    fallbackName: t('profile.user'),
+  })
+  const avatarPresentation = getAvatarPresentation(profileDisplay, avatarFailed)
+  const showUserCardSkeleton =
+    authLoading || Boolean(user && profileDisplay.showSkeleton)
+  const displayName = profileDisplay.displayName
+  const initials = displayName.charAt(0).toUpperCase() || 'U'
+  const avatarSrc =
+    avatarPresentation.kind === 'image' ? avatarPresentation.src : null
   const followed = teamIds.slice(0, 4).map(getTeam)
   const navItems = primaryNav.map((item) =>
     item.to === '/live' ? { ...item, badge: liveMatches.length } : item,
   )
 
   useEffect(() => {
-    let active = true
-    setProfileName('')
-    setProfileAvatar('')
-    if (!user) return () => { active = false }
-
-    void fetchProfile()
-      .then((profile) => {
-        if (!active) return
-        setProfileName(profile.username ?? '')
-        setProfileAvatar(profile.avatarUrl ?? '')
-      })
-      .catch(() => {})
-    return () => { active = false }
-  }, [user?.id])
-
-  const metadataName = (user?.user_metadata?.full_name as string | undefined)?.trim()
-  const displayName = user
-    ? profileName.trim() || metadataName || user.email?.split('@')[0] || t('profile.user')
-    : ''
-  const initials = displayName.charAt(0).toUpperCase() || 'U'
-  const avatarIsUrl = /^https?:\/\//i.test(profileAvatar.trim())
+    setAvatarFailed(false)
+  }, [profileDisplay.avatarUrl, user?.id])
 
   return (
     <>
@@ -209,19 +207,35 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
         </div>
 
         <div className="shrink-0 border-t border-white/[0.05] p-3">
-          {user ? (
+          {showUserCardSkeleton ? (
+            <div
+              className="flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-3"
+              role="status"
+              aria-label={t('account.profileLoading')}
+            >
+              <span
+                className="h-10 w-10 shrink-0 animate-pulse rounded-full bg-white/[0.08]"
+                aria-hidden="true"
+              />
+              <span className="min-w-0 flex-1" aria-hidden="true">
+                <span className="block h-3 w-24 max-w-full animate-pulse rounded bg-white/[0.08]" />
+                <span className="mt-2 block h-2.5 w-32 max-w-full animate-pulse rounded bg-white/[0.05]" />
+              </span>
+            </div>
+          ) : user ? (
             <Link
               to="/account"
               onClick={onClose}
               className="flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-3 transition hover:border-accent/25 hover:bg-white/[0.035]"
             >
               <span className="relative grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-[#e0f7e8] to-[#8fd9ae] font-display text-xs font-extrabold text-[#0a1a10] ring-2 ring-white/10">
-                {avatarIsUrl ? (
+                {avatarSrc ? (
                   <img
-                    src={profileAvatar}
+                    src={avatarSrc}
                     alt=""
                     className="h-full w-full object-cover"
                     referrerPolicy="no-referrer"
+                    onError={() => setAvatarFailed(true)}
                   />
                 ) : (
                   initials

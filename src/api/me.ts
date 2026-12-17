@@ -1,5 +1,6 @@
 import i18n from '../i18n'
 import { supabase } from '../lib/supabase'
+import { normalizeRemoteProfile, type RemoteProfile } from '../lib/profileData'
 import { getApiBaseUrl } from './client'
 
 export interface RemoteFavorite {
@@ -7,12 +8,7 @@ export interface RemoteFavorite {
   id: string
 }
 
-export interface RemoteProfile {
-  userId: string
-  username: string | null
-  avatarUrl: string | null
-  language: string | null
-}
+export type { RemoteProfile } from '../lib/profileData'
 
 export class MeApiError extends Error {
   status?: number
@@ -134,11 +130,14 @@ async function request<T>(
   }
 }
 
-export function fetchProfile(options: ApiRequestOptions = {}): Promise<RemoteProfile> {
-  return request<RemoteProfile>('/api/me', {}, options)
+export async function fetchProfile(
+  options: ApiRequestOptions = {},
+): Promise<RemoteProfile> {
+  const profile = await request<unknown>('/api/me', {}, options)
+  return normalizeRemoteProfile(profile)
 }
 
-export function updateProfile(
+export async function updateProfile(
   update: {
     /** `undefined` leaves the field unchanged; `null` clears it. */
     username?: string | null
@@ -147,7 +146,7 @@ export function updateProfile(
   },
   options: UpdateProfileOptions = {},
 ): Promise<RemoteProfile> {
-  return request<RemoteProfile>(
+  const profile = await request<unknown>(
     '/api/me',
     {
       method: 'PATCH',
@@ -155,6 +154,7 @@ export function updateProfile(
     },
     options,
   )
+  return normalizeRemoteProfile(profile)
 }
 
 export function fetchFavorites(options: ApiRequestOptions = {}): Promise<RemoteFavorite[]> {
