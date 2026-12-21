@@ -1,15 +1,19 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
+import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowUpRight, CalendarDays, Clock3, Filter, MapPin, Radio, Star } from 'lucide-react'
+import { easeOut } from '../lib/motion'
 import { useFootballData } from '../context/FootballDataContext'
-import { cn, formatMatchDateLabel, localizeCountry } from '../lib/utils'
+import { localizeCountry, matchHasScore } from '../lib/utils'
+import { matchDateKey, utcDateKey } from '../lib/teamMatches'
 import { PageHeader } from '../components/ui/PageHeader'
 import { FilterChips } from '../components/ui/FilterChips'
 import { EmptyState } from '../components/ui/EmptyState'
 import { FadeIn } from '../components/ui/FadeIn'
 import { LeagueBadge } from '../components/ui/LeagueBadge'
 import { MatchRow } from '../components/matches/MatchRow'
+import { MatchDateStrip } from '../components/matches/MatchDateStrip'
 
 const statusOptions = [
   { value: 'all', key: 'matches.allMatches' },
@@ -19,19 +23,40 @@ const statusOptions = [
 ]
 
 export function MatchesPage() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { getLeague, leagues, matches } = useFootballData()
-  const dates = useMemo(() => {
-    const order: string[] = []
-    matches.forEach((match) => {
-      if (!order.includes(match.dateLabel)) order.push(match.dateLabel)
-    })
-    return order
+  const reduce = useReducedMotion()
+  const dateEntries = useMemo(() => {
+    const byLabel = new Map<string, typeof matches>()
+    for (const match of matches) {
+      const list = byLabel.get(match.dateLabel) ?? []
+      list.push(match)
+      byLabel.set(match.dateLabel, list)
+    }
+    return [...byLabel.entries()]
+      .map(([label, dayMatches]) => ({
+        label,
+        dayMatches: [...dayMatches].sort((a, b) => Date.parse(a.kickoff) - Date.parse(b.kickoff)),
+        dateKey: matchDateKey(dayMatches[0]?.kickoff ?? ''),
+      }))
+      .sort((a, b) => (a.dateKey ?? '').localeCompare(b.dateKey ?? ''))
   }, [matches])
+  const dates = useMemo(() => dateEntries.map((entry) => entry.label), [dateEntries])
+  const defaultDate = useMemo(() => {
+    const todayKey = utcDateKey()
+    return (
+      dateEntries.find((entry) => entry.dateKey === todayKey)?.label ??
+      dateEntries.find((entry) => entry.dateKey !== null && entry.dateKey > todayKey)?.label ??
+      dateEntries[dateEntries.length - 1]?.label ??
+      ''
+    )
+  }, [dateEntries])
 
-  const [date, setDate] = useState('Today')
+  const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const [status, setStatus] = useState('all')
   const [leagueId, setLeagueId] = useState('all')
+  const date =
+    selectedDate && dates.includes(selectedDate) ? selectedDate : defaultDate
 
   const dateMatches = matches.filter((match) => match.dateLabel === date)
   const filtered = dateMatches.filter((match) => {
@@ -64,9 +89,10 @@ export function MatchesPage() {
       })),
   ]
 
-  const totalGoals = filtered
-    .filter((match) => match.status !== 'scheduled')
-    .reduce((total, match) => total + match.homeScore + match.awayScore, 0)
+  const totalGoals = filtered.reduce(
+    (total, match) => total + (matchHasScore(match) ? match.homeScore + match.awayScore : 0),
+    0,
+  )
 
   return (
     <div className="space-y-8">
@@ -92,56 +118,12 @@ export function MatchesPage() {
       />
 
       <FadeIn>
-        <div className="card p-2">
-          <div className="no-scrollbar flex items-stretch gap-1.5 overflow-x-auto">
-            {dates.map((label) => {
-              const dayMatches = matches.filter((match) => match.dateLabel === label)
-              const liveCount = dayMatches.filter(
-                (match) => match.status === 'live' || match.status === 'halftime',
-              ).length
-              const active = date === label
-              return (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() => setDate(label)}
-                  className={cn(
-                    'group relative min-w-[120px] flex-1 rounded-xl border px-3.5 py-3 text-left transition',
-                    active
-                      ? 'border-accent/25 bg-accent/[0.08]'
-                      : 'border-transparent hover:border-white/[0.06] hover:bg-white/[0.03]',
-                  )}
-                >
-                  <span
-                    className={cn(
-                      'flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.16em]',
-                      active ? 'text-accent' : 'text-muted',
-                    )}
-                  >
-                    <CalendarDays className="h-3 w-3" />
-                    {formatMatchDateLabel(label)}
-                  </span>
-                  <span className="mt-1.5 flex items-baseline justify-between gap-2">
-                    <span
-                      className={cn(
-                        'text-[13px] font-bold',
-                        active ? 'text-white' : 'text-slate-300 group-hover:text-white',
-                      )}
-                    >
-                      {t('matches.fixtures', { count: dayMatches.length })}
-                    </span>
-                    {liveCount > 0 && (
-                      <span className="flex items-center gap-1 text-[9px] font-bold text-accent">
-                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
-                        {liveCount}
-                      </span>
-                    )}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
+        <MatchDateStrip
+          entries={dateEntries}
+          selectedDate={date}
+          todayKey={utcDateKey()}
+          onSelect={setSelectedDate}
+        />
       </FadeIn>
 
       <FadeIn delay={0.05}>
@@ -184,12 +166,19 @@ export function MatchesPage() {
           </EmptyState>
         </FadeIn>
       ) : (
-        <div className="grid gap-5 xl:grid-cols-2">
+        <motion.div
+          key={`${date}-${status}-${leagueId}`}
+          initial={reduce ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.22, ease: easeOut }}
+          className="grid gap-5 xl:grid-cols-2"
+        >
           {grouped.map(([groupLeagueId, groupMatches], index) => {
             const league = getLeague(groupLeagueId)
-            const goals = groupMatches
-              .filter((match) => match.status !== 'scheduled')
-              .reduce((total, match) => total + match.homeScore + match.awayScore, 0)
+            const goals = groupMatches.reduce(
+              (total, match) => total + (matchHasScore(match) ? match.homeScore + match.awayScore : 0),
+              0,
+            )
             return (
               <FadeIn key={groupLeagueId} delay={0.06 + index * 0.03}>
                 <div className="card overflow-hidden">
@@ -235,7 +224,7 @@ export function MatchesPage() {
               </FadeIn>
             )
           })}
-        </div>
+        </motion.div>
       )}
 
       <FadeIn delay={0.12}>

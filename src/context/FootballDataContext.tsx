@@ -9,17 +9,23 @@ import {
 } from 'react'
 import { getLeagues, getMatches, getStandings, getTeams } from '../api/football'
 import { separateMatchesByProvider } from '../lib/matchSource'
+import { matchDateKey, utcDateKey } from '../lib/teamMatches'
+import {
+  mergeLeaguesWithVerified,
+  mergeTeamsWithVerified,
+  resolveMatches,
+  resolveStandings,
+} from '../lib/verifiedData'
 import i18n from '../i18n'
 import {
   leagues as demoLeagues,
   matches as demoMatches,
   standings as demoStandings,
   teams as demoTeams,
-  players as demoPlayers,
-  topScorers as demoTopScorers,
   getLeague as getDemoLeague,
   getTeam as getDemoTeam,
-} from '../data'
+} from '../data/core'
+import { playerCount, topScorers as summaryTopScorers } from '../data/playerHighlights'
 import type { League, Match, Player, StandingRow, Team } from '../types'
 
 export type FootballDataSource = 'demo' | 'api' | 'mixed'
@@ -30,7 +36,7 @@ export interface FootballDataContextValue {
   matches: Match[]
   demoMatches: Match[]
   standings: Record<string, StandingRow[]>
-  players: Player[]
+  playerCount: number
   loading: boolean
   error: string | null
   source: FootballDataSource
@@ -70,7 +76,6 @@ export function FootballDataProvider({ children }: { children: ReactNode }) {
   const [teams, setTeams] = useState<Team[]>(demoTeams)
   const [matches, setMatches] = useState<Match[]>(demoMatches)
   const [standings, setStandings] = useState<Record<string, StandingRow[]>>(demoStandings)
-  const [players] = useState<Player[]>(demoPlayers)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [source, setSource] = useState<FootballDataSource>('demo')
@@ -167,33 +172,24 @@ export function FootballDataProvider({ children }: { children: ReactNode }) {
 
       if (controller.signal.aborted || requestId !== requestIdRef.current) return
 
-      if (leaguesData) setLeagues(leaguesData)
-      if (teamsData) setTeams(teamsData)
-      if (matchesData) setMatches(matchesData)
-      if (standingsData) {
-        setStandings((prev) => ({
-          ...(anyFailure ? prev : {}),
-          ...(leaguesData ? {} : {}),
-          ...standingsData,
-        }))
-      }
+      // Verified local clubs, league metadata and top-five tables take precedence
+      // over older/incomplete API snapshots; API-only entities are preserved.
+      const nextLeagues = mergeLeaguesWithVerified(leaguesData, demoLeagues)
+      const nextTeams = mergeTeamsWithVerified(teamsData, demoTeams)
+      const nextStandings = resolveStandings(standingsData, demoStandings)
+
+      setLeagues(nextLeagues)
+      setTeams(nextTeams)
+      setMatches(resolveMatches(matchesData, demoMatches))
+      setStandings(nextStandings)
 
       const usedDemoFallback = !leaguesData || !teamsData || !matchesData || !standingsData
       if (!anySuccess) {
         setError(i18n.t('errors.liveUnavailable'))
         setSource('demo')
-        // keep demo defaults already in state
-        setLeagues(demoLeagues)
-        setTeams(demoTeams)
-        setMatches(demoMatches)
-        setStandings(demoStandings)
       } else {
         setSource(usedDemoFallback ? 'mixed' : 'api')
         setError(anyFailure ? i18n.t('errors.livePartial') : null)
-        if (!leaguesData) setLeagues(demoLeagues)
-        if (!teamsData) setTeams(demoTeams)
-        if (!matchesData) setMatches(demoMatches)
-        if (!standingsData) setStandings(demoStandings)
       }
 
       setErrors(nextErrors)
@@ -216,16 +212,36 @@ export function FootballDataProvider({ children }: { children: ReactNode }) {
     // Demo fixtures (provider null) stay in the DB for lookup, but once real
     // provider matches exist they must not mix into lists or statistics.
     const { visible: visibleMatches, demo: demoOnlyMatches } = separateMatchesByProvider(matches)
-    const liveMatches = visibleMatches.filter((match) => match.status === 'live' || match.status === 'halftime')
-    const todayMatches = visibleMatches.filter((match) => match.dateLabel === 'Today')
-    const upcomingMatches = visibleMatches.filter((match) => match.status === 'scheduled' && match.dateLabel !== 'Today')
-    const finishedMatches = visibleMatches.filter((match) => match.status === 'finished')
+    const kickoffTime = (match: Match) => {
+      const parsed = Date.parse(match.kickoff)
+      return Number.isFinite(parsed) ? parsed : Number.POSITIVE_INFINITY
+    }
+    const todayKey = utcDateKey()
+    const liveMatches = visibleMatches
+      .filter((match) => match.status === 'live' || match.status === 'halftime')
+      .sort((a, b) => kickoffTime(a) - kickoffTime(b))
+    const todayMatches = visibleMatches
+      .filter((match) => matchDateKey(match.kickoff) === todayKey)
+      .sort((a, b) => kickoffTime(a) - kickoffTime(b))
+    const upcomingMatches = visibleMatches
+      .filter((match) => {
+        if (match.status !== 'scheduled') return false
+        const key = matchDateKey(match.kickoff)
+        return key !== null && key > todayKey
+      })
+      .sort((a, b) => kickoffTime(a) - kickoffTime(b))
+    const finishedMatches = visibleMatches
+      .filter((match) => match.status === 'finished')
+      .sort((a, b) => kickoffTime(b) - kickoffTime(a))
     const totalGoals = () =>
       visibleMatches
-        .filter((match) => match.status === 'finished' || match.status === 'live' || match.status === 'halftime')
-        .reduce((total, match) => total + match.homeScore + match.awayScore, 0)
-
-    const topScorers = [...players].sort((a, b) => b.stats.goals - a.stats.goals || b.stats.assists - a.stats.assists)
+        .filter(
+          (match) =>
+            (match.status === 'finished' || match.status === 'live' || match.status === 'halftime') &&
+            match.homeScore !== null &&
+            match.awayScore !== null,
+        )
+        .reduce((total, match) => total + (match.homeScore ?? 0) + (match.awayScore ?? 0), 0)
 
     return {
       leagues,
@@ -233,7 +249,7 @@ export function FootballDataProvider({ children }: { children: ReactNode }) {
       matches: visibleMatches,
       demoMatches: demoOnlyMatches,
       standings,
-      players,
+      playerCount,
       loading,
       error,
       source,
@@ -241,13 +257,13 @@ export function FootballDataProvider({ children }: { children: ReactNode }) {
       getTeam,
       getLeague,
       totalGoals,
-      topScorers: topScorers.length > 0 ? topScorers : demoTopScorers,
+      topScorers: summaryTopScorers,
       liveMatches,
       todayMatches,
       upcomingMatches,
       finishedMatches,
     }
-  }, [errors, error, leagues, loading, matches, players, source, standings, teams])
+  }, [errors, error, leagues, loading, matches, source, standings, teams])
 
   return <FootballDataContext.Provider value={value}>{children}</FootballDataContext.Provider>
 }

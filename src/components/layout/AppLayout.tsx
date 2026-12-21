@@ -1,16 +1,21 @@
-import { useEffect, useState } from 'react'
-import { Outlet, useLocation } from 'react-router-dom'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { Suspense, useEffect, useState } from 'react'
+import { useLocation, useOutlet } from 'react-router-dom'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
 import { Footer } from './Footer'
 import { FavoritesSyncNotice } from '../favorites/FavoritesSyncNotice'
-import { easeOut } from '../../lib/motion'
+import { AmbientBackdrop } from '../motion/AmbientBackdrop'
+import { PageTransition } from '../motion/PageTransition'
+import { SpotlightTracker } from '../motion/SpotlightTracker'
+import { RouteFallback } from '../ui/RouteFallback'
+import { RouteErrorBoundary } from '../ui/RouteErrorBoundary'
 
 export function AppLayout() {
   const [navOpen, setNavOpen] = useState(false)
   const location = useLocation()
-  const reduce = useReducedMotion()
+  // Resolve the route element once per location so the exiting page layer keeps
+  // rendering its own page (instead of re-resolving <Outlet /> to the new route).
+  const outlet = useOutlet()
 
   useEffect(() => {
     setNavOpen(false)
@@ -18,26 +23,22 @@ export function AppLayout() {
   }, [location.pathname])
 
   return (
-    <div className="min-h-screen">
+    <div className="relative min-h-screen overflow-x-clip">
+      <AmbientBackdrop />
+      <SpotlightTracker />
+
       <Sidebar open={navOpen} onClose={() => setNavOpen(false)} />
 
       <div className="flex min-h-screen flex-col lg:pl-[270px]">
         <TopBar onOpenNav={() => setNavOpen(true)} />
 
-        <main className="mx-auto w-full max-w-[1560px] flex-1 px-4 pb-20 pt-8 sm:px-6 lg:px-8">
+        <main className="relative mx-auto w-full min-w-0 max-w-[1560px] flex-1 px-3.5 pb-20 pt-5 sm:px-6 sm:pt-7 lg:px-8 lg:pt-8">
           <FavoritesSyncNotice />
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={location.pathname}
-              initial={reduce ? false : { opacity: 0, y: 18, scale: 0.992, filter: 'blur(8px)' }}
-              animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
-              exit={reduce ? { opacity: 1 } : { opacity: 0, y: -10, scale: 0.998, filter: 'blur(4px)' }}
-              transition={{ duration: reduce ? 0 : 0.36, ease: easeOut }}
-              style={{ willChange: reduce ? undefined : 'transform, opacity, filter' }}
-            >
-              <Outlet />
-            </motion.div>
-          </AnimatePresence>
+          <PageTransition routeKey={location.pathname}>
+            <RouteErrorBoundary resetKey={location.pathname}>
+              <Suspense fallback={<RouteFallback />}>{outlet}</Suspense>
+            </RouteErrorBoundary>
+          </PageTransition>
         </main>
 
         <Footer />

@@ -1,11 +1,11 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import type { ReactNode } from 'react'
-import { easeOut } from '../../lib/motion'
+import { easeOut, motionDuration } from '../../lib/motion'
 
 export function FadeIn({
   children,
   delay = 0,
-  y = 14,
+  y = 12,
   className,
 }: {
   children: ReactNode
@@ -18,7 +18,7 @@ export function FadeIn({
     <motion.div
       initial={reduce ? false : { opacity: 0, y }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.45, delay, ease: easeOut }}
+      transition={{ duration: motionDuration.enter, delay, ease: easeOut }}
       className={className}
     >
       {children}

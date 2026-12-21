@@ -9,13 +9,14 @@ import {
   Goal,
   Radio,
   Square,
-  Star,
   Target,
 } from 'lucide-react'
-import { cn } from '../lib/utils'
+import { cn, matchHasScore } from '../lib/utils'
+import { hasValidMatchStats } from '../lib/teamAnalytics'
 import { useFootballData } from '../context/FootballDataContext'
 import { useFavorites } from '../context/FavoritesContext'
 import { PageHeader } from '../components/ui/PageHeader'
+import { EmptyState } from '../components/ui/EmptyState'
 import { StatTile } from '../components/ui/StatTile'
 import { StatBar } from '../components/ui/StatBar'
 import { FilterChips } from '../components/ui/FilterChips'
@@ -28,6 +29,7 @@ import { LiveMatchCard } from '../components/matches/LiveMatchCard'
 import { Scoreboard } from '../components/matches/Scoreboard'
 import { MatchTimeline } from '../components/matches/MatchTimeline'
 import { StandingTable } from '../components/leagues/StandingTable'
+import { FavoriteStar } from '../components/motion/FavoriteStar'
 
 export function LivePage() {
   const { t } = useTranslation()
@@ -40,9 +42,21 @@ export function LivePage() {
   const scheduledToday = todayMatches.filter((match) => match.status === 'scheduled')
   const favorite = spotlight ? isMatchFavorite(spotlight.id) : false
 
-  const liveGoals = liveMatches.reduce((total, match) => total + match.homeScore + match.awayScore, 0)
-  const liveXG = liveMatches.reduce((total, match) => total + match.stats.xG[0] + match.stats.xG[1], 0)
-  const redCards = liveMatches.reduce((total, match) => total + match.stats.redCards[0] + match.stats.redCards[1], 0)
+  const liveGoals = liveMatches.reduce(
+    (total, match) =>
+      total + (matchHasScore(match) ? match.homeScore + match.awayScore : 0),
+    0,
+  )
+  const statsMatches = liveMatches.filter(hasValidMatchStats)
+  const liveXG = statsMatches.reduce(
+    (total, match) => total + match.stats.xG[0] + match.stats.xG[1],
+    0,
+  )
+  const redCards = statsMatches.reduce(
+    (total, match) => total + match.stats.redCards[0] + match.stats.redCards[1],
+    0,
+  )
+  const spotlightStats = spotlight && hasValidMatchStats(spotlight) ? spotlight.stats : null
 
   const leagueOptions = [
     { value: 'all', label: t('common.allCompetitions'), count: liveMatches.length },
@@ -85,7 +99,7 @@ export function LivePage() {
         <StaggerGroup className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" stagger={0.06}>
           <StaggerItem><StatTile label={t('live.matchesLive')} value={liveMatches.length} hint={t('live.acrossEurope')} icon={Radio} tone="accent" /></StaggerItem>
           <StaggerItem><StatTile label={t('live.goalsInPlay')} value={liveGoals} hint={t('live.andCounting')} icon={Goal} tone="accent" /></StaggerItem>
-          <StaggerItem><StatTile label={t('live.combinedXg')} value={liveXG.toFixed(1)} hint={t('live.expectedGoals')} icon={Target} tone="blue" /></StaggerItem>
+          <StaggerItem><StatTile label={t('live.combinedXg')} value={statsMatches.length > 0 ? liveXG.toFixed(1) : '—'} hint={t('live.expectedGoals')} icon={Target} tone="blue" /></StaggerItem>
           <StaggerItem><StatTile label={t('live.redCards')} value={redCards} hint={t('live.thisEvening')} icon={Square} tone="rose" /></StaggerItem>
         </StaggerGroup>
       </Reveal>
@@ -101,13 +115,22 @@ export function LivePage() {
       </FadeIn>
 
       <Reveal delay={0.08}>
-        <StaggerGroup className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" stagger={0.05}>
-          {filtered.map((match) => (
-            <StaggerItem key={match.id}>
-              <LiveMatchCard match={match} featured={match.id === spotlight?.id} />
-            </StaggerItem>
-          ))}
-        </StaggerGroup>
+        {filtered.length === 0 ? (
+          <EmptyState
+            icon={Radio}
+            title={t('live.noLive')}
+            description={t('live.noLiveText')}
+            action={{ label: t('common.fullSchedule'), to: '/matches' }}
+          />
+        ) : (
+          <StaggerGroup className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" stagger={0.05}>
+            {filtered.map((match) => (
+              <StaggerItem key={match.id}>
+                <LiveMatchCard match={match} featured={match.id === spotlight?.id} />
+              </StaggerItem>
+            ))}
+          </StaggerGroup>
+        )}
       </Reveal>
 
       {spotlight && (
@@ -131,7 +154,7 @@ export function LivePage() {
                     : 'border-white/10 bg-white/[0.04] text-muted hover:text-amber',
                 )}
               >
-                <Star className={cn('h-3 w-3', favorite && 'fill-current')} />
+                <FavoriteStar active={favorite} className="h-3 w-3" />
                 {favorite ? t('common.saved') : t('live.saveMatch')}
               </button>
             }
@@ -144,13 +167,19 @@ export function LivePage() {
             </div>
             <div className="card p-4 sm:p-5">
               <h3 className="mb-4 font-display text-sm font-bold text-white">{t('live.matchStats')}</h3>
-              <div className="space-y-4">
-                <StatBar label={t('matchDetail.possession')} home={spotlight.stats.possession[0]} away={spotlight.stats.possession[1]} suffix="%" />
-                <StatBar label={t('matchDetail.shots')} home={spotlight.stats.shots[0]} away={spotlight.stats.shots[1]} />
-                <StatBar label={t('matchDetail.shotsOnTarget')} home={spotlight.stats.shotsOnTarget[0]} away={spotlight.stats.shotsOnTarget[1]} />
-                <StatBar label={t('matchDetail.expectedGoals')} home={spotlight.stats.xG[0]} away={spotlight.stats.xG[1]} decimals={1} />
-                <StatBar label={t('matchDetail.corners')} home={spotlight.stats.corners[0]} away={spotlight.stats.corners[1]} />
-              </div>
+              {spotlightStats ? (
+                <div className="space-y-4">
+                  <StatBar label={t('matchDetail.possession')} home={spotlightStats.possession[0]} away={spotlightStats.possession[1]} suffix="%" />
+                  <StatBar label={t('matchDetail.shots')} home={spotlightStats.shots[0]} away={spotlightStats.shots[1]} />
+                  <StatBar label={t('matchDetail.shotsOnTarget')} home={spotlightStats.shotsOnTarget[0]} away={spotlightStats.shotsOnTarget[1]} />
+                  <StatBar label={t('matchDetail.expectedGoals')} home={spotlightStats.xG[0]} away={spotlightStats.xG[1]} decimals={1} />
+                  <StatBar label={t('matchDetail.corners')} home={spotlightStats.corners[0]} away={spotlightStats.corners[1]} />
+                </div>
+              ) : (
+                <p className="rounded-xl border border-dashed border-white/[0.08] px-4 py-6 text-center text-xs text-muted">
+                  {t('matchDetail.statsUnavailable')}
+                </p>
+              )}
               <Link
                 to={`/matches/${spotlight.id}`}
                 className="mt-5 flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] py-2.5 text-[11px] font-semibold text-slate-300 transition hover:border-accent/25 hover:text-accent"
@@ -172,7 +201,10 @@ export function LivePage() {
               action={{ label: t('common.schedule'), to: '/matches' }}
               className="mb-2"
             />
-            <div className="space-y-1">
+            <div className="flex flex-col gap-2">
+              {scheduledToday.length === 0 && (
+                <p className="px-3 py-6 text-center text-xs text-muted">{t('live.noDeck')}</p>
+              )}
               {scheduledToday.map((match) => {
                 const league = getLeague(match.leagueId)
                 const home = getTeam(match.homeTeamId)
@@ -181,19 +213,59 @@ export function LivePage() {
                   <Link
                     key={match.id}
                     to={`/matches/${match.id}`}
-                    className="group flex items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-white/[0.035]"
+                    aria-label={`${home.name} ${t('common.vs')} ${away.name}`}
+                    className="group grid h-[66px] min-w-0 max-w-full grid-cols-[5.75rem_minmax(0,1fr)] items-center gap-2 overflow-hidden rounded-xl border border-white/[0.07] bg-[linear-gradient(145deg,rgba(255,255,255,0.04),rgba(255,255,255,0.012))] px-2.5 transition-[border-color,background-color] duration-200 hover:border-accent/25 hover:bg-white/[0.045] sm:h-[70px] sm:grid-cols-[7.75rem_minmax(0,1fr)] sm:gap-3 sm:px-3.5"
                   >
-                    <span className="tabular w-10 shrink-0 text-[11px] font-bold text-slate-200">{match.time}</span>
-                    <span className="flex min-w-0 flex-1 items-center gap-2">
-                      <TeamCrest team={home} size="xs" />
-                      <span className="truncate text-[12px] font-medium text-slate-300">{home.shortName}</span>
-                      <span className="text-[9px] text-muted">{t('common.vs')}</span>
-                      <span className="truncate text-[12px] font-medium text-slate-300">{away.shortName}</span>
-                      <TeamCrest team={away} size="xs" />
-                    </span>
-                    <span className="hidden shrink-0 text-[9px] font-bold uppercase tracking-[0.1em] text-muted sm:block">
-                      {league.code}
-                    </span>
+                    <div className="grid h-full min-w-0 grid-cols-[2.25rem_minmax(0,1fr)] items-center gap-1 border-r border-white/[0.06] pr-1.5 sm:grid-cols-[2.5rem_minmax(0,1fr)] sm:gap-1.5 sm:pr-3">
+                      <span className="tabular text-right text-[12px] font-extrabold leading-none text-white sm:text-[13px]">
+                        {match.time}
+                      </span>
+                      <span className="flex min-w-0 flex-col items-start justify-center gap-0.5 leading-none">
+                        <span className="text-[8px] font-bold uppercase tracking-[0.08em] text-slate-300">
+                          {league.code}
+                        </span>
+                        <span
+                          title={t('status.scheduled')}
+                          className="w-full truncate whitespace-nowrap text-[7px] font-semibold uppercase tracking-[0.04em] text-muted"
+                        >
+                          {t('status.scheduled')}
+                        </span>
+                      </span>
+                    </div>
+
+                    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_2.75rem_minmax(0,1fr)] items-center gap-1.5 sm:grid-cols-[minmax(0,1fr)_3.25rem_minmax(0,1fr)] sm:gap-2">
+                      <div className="flex min-w-0 items-center justify-end gap-1.5 sm:gap-2">
+                        <TeamCrest
+                          team={home}
+                          size="xs"
+                          className="transition-transform duration-300 group-hover:scale-[1.04]"
+                        />
+                        <span
+                          title={home.name}
+                          className="min-w-0 truncate text-[11px] font-semibold text-slate-300 transition-colors duration-200 group-hover:text-white sm:text-[12px]"
+                        >
+                          {home.shortName}
+                        </span>
+                      </div>
+
+                      <span className="flex h-7 w-full min-w-0 items-center justify-center whitespace-nowrap rounded-lg border border-white/[0.07] bg-black/25 px-1 text-[8px] font-bold tracking-[0.02em] text-muted sm:text-[10px] sm:tracking-[0.04em]">
+                        VS
+                      </span>
+
+                      <div className="flex min-w-0 items-center justify-start gap-1.5 sm:gap-2">
+                        <span
+                          title={away.name}
+                          className="min-w-0 truncate text-[11px] font-semibold text-slate-300 transition-colors duration-200 group-hover:text-white sm:text-[12px]"
+                        >
+                          {away.shortName}
+                        </span>
+                        <TeamCrest
+                          team={away}
+                          size="xs"
+                          className="transition-transform duration-300 group-hover:scale-[1.04]"
+                        />
+                      </div>
+                    </div>
                   </Link>
                 )
               })}
@@ -207,7 +279,7 @@ export function LivePage() {
               icon={Radio}
               title={t('live.liveTable')}
               subtitle={getLeague('premier-league').name}
-              action={{ label: t('common.fullTable'), to: '/leagues/premier-league' }}
+              action={{ label: t('common.fullTable'), to: '/leagues/premier-league?tab=standings' }}
               className="mb-2"
             />
             <StandingTable rows={(standings['premier-league'] ?? []).slice(0, 5)} compact />

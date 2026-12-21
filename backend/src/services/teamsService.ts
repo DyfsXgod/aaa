@@ -1,5 +1,5 @@
 ﻿
-import { queryOne, queryRows } from "../db/query";
+import { queryOneReadOnly, queryRowsReadOnly } from "../db/query";
 import { mapTeamRow, TeamDto, TeamRow } from "./mappers";
 
 
@@ -7,7 +7,7 @@ export async function listTeams(filters: { leagueId?: string }): Promise<TeamDto
   let rows: TeamRow[];
 
   if (filters.leagueId) {
-    rows = await queryRows<TeamRow>(
+    rows = await queryRowsReadOnly<TeamRow>(
       `SELECT
          t.id, t.name, t.short_name, t.code,
          tl.league_id,
@@ -21,7 +21,7 @@ export async function listTeams(filters: { leagueId?: string }): Promise<TeamDto
       [filters.leagueId],
     );
   } else {
-    rows = await queryRows<TeamRow>(
+    rows = await queryRowsReadOnly<TeamRow>(
       `SELECT
          id, name, short_name, code, league_id,
          city, stadium, founded, coach, logo_url,
@@ -35,7 +35,7 @@ export async function listTeams(filters: { leagueId?: string }): Promise<TeamDto
 }
 
 export async function getTeamById(id: string): Promise<TeamDto | null> {
-  const row = await queryOne<TeamRow>(
+  const row = await queryOneReadOnly<TeamRow>(
     `SELECT id, name, short_name, code, league_id, city, stadium, founded, coach, logo_url, primary_color, secondary_color, accent_color, form
      FROM teams
      WHERE id = $1`,

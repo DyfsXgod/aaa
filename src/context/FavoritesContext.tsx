@@ -23,7 +23,7 @@ import {
   replaceFavorites,
 } from '../api/me'
 import { getAccessTokenForUser, refreshAccessTokenForUser } from '../api/tokenRefresh'
-import { supabase } from '../lib/supabase'
+import { getSupabaseSync } from '../lib/supabase'
 import {
   FavoritesController,
   type FavoritesApi,
@@ -72,8 +72,8 @@ function createDefaultController(): FavoritesController {
   return new FavoritesController({
     api,
     storage: getBrowserStorage(),
-    resolveAccessToken: (identity) => getAccessTokenForUser(supabase, identity),
-    refreshAccessToken: (identity) => refreshAccessTokenForUser(supabase, identity),
+    resolveAccessToken: (identity) => getAccessTokenForUser(getSupabaseSync(), identity),
+    refreshAccessToken: (identity) => refreshAccessTokenForUser(getSupabaseSync(), identity),
   })
 }
 

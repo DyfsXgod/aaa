@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useMemo } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { AnimatePresence } from 'framer-motion'
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -12,26 +12,14 @@ import {
   ListFilter,
   MapPin,
   Shield,
-  Star,
   Target,
   Trophy,
   Users,
 } from 'lucide-react'
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
-import { playersInLeague } from '../data'
+import { leagueTopScorers } from '../data/playerHighlights'
 import { useFootballData } from '../context/FootballDataContext'
 import { useFavorites } from '../context/FavoritesContext'
-import { axisTickStyle, chartTooltipStyle, gridStroke } from '../lib/chart'
-import { cn, formatMatchDateLabel, formatNumber, localizeCountry, localizeLeagueDescription } from '../lib/utils'
+import { cn, formatMatchDateLabel, localizeCountry, localizeLeagueDescription, matchHasScore } from '../lib/utils'
 import { FadeIn } from '../components/ui/FadeIn'
 import { SectionHeader } from '../components/ui/SectionHeader'
 import { StandingTable } from '../components/leagues/StandingTable'
@@ -40,6 +28,11 @@ import { MatchRow } from '../components/matches/MatchRow'
 import { TeamCrest } from '../components/ui/TeamCrest'
 import { FormPills } from '../components/ui/FormPills'
 import { EmptyState } from '../components/ui/EmptyState'
+import { AnimatedNumber } from '../components/ui/AnimatedNumber'
+import { TabIndicator, TabPanel, useRovingTabs } from '../components/motion/AnimatedTabs'
+import { FavoriteStar } from '../components/motion/FavoriteStar'
+import { LazyChart } from '../components/charts/LazyChart'
+import { LeagueGoalsByClubChart } from '../components/charts/lazy'
 
 type Tab = 'overview' | 'standings' | 'fixtures' | 'stats'
 
@@ -50,6 +43,8 @@ const tabs: { id: Tab; icon: typeof Goal }[] = [
   { id: 'stats', icon: BarChart3 },
 ]
 
+const tabIds: Tab[] = ['overview', 'standings', 'fixtures', 'stats']
+
 export function LeagueDetailPage() {
   const { t } = useTranslation()
   const { leagueId = 'premier-league' } = useParams()
@@ -58,19 +53,34 @@ export function LeagueDetailPage() {
   const league = getLeague(leagueId)
   const { isLeagueFavorite, toggleLeague } = useFavorites()
   const favorite = isLeagueFavorite(league.id)
-  const [tab, setTab] = useState<Tab>('overview')
-  const reduce = useReducedMotion()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const requestedTab = searchParams.get('tab')
+  const tab: Tab = tabs.some((item) => item.id === requestedTab) ? (requestedTab as Tab) : 'overview'
+  const setTab = (next: Tab) => {
+    setSearchParams(next === 'overview' ? {} : { tab: next }, { replace: true })
+  }
+  const handleTabKeyDown = useRovingTabs({
+    tabs: tabIds,
+    active: tab,
+    onChange: setTab,
+    idPrefix: 'league-tab',
+  })
 
   const rows = standings[league.id] ?? []
   const leagueMatches = matches.filter((match) => match.leagueId === league.id)
   const teams = allTeams.filter((team) => team.leagueId === league.id)
-  const scorers = [...playersInLeague(league.id)].sort((a, b) => b.stats.goals - a.stats.goals)
+  const scorers = leagueTopScorers[league.id] ?? []
   const playedMatches = leagueMatches.filter((match) => match.status !== 'scheduled')
-  const goals = leagueMatches
-    .filter((match) => match.status !== 'scheduled')
-    .reduce((total, match) => total + match.homeScore + match.awayScore, 0)
-  const fixtures = leagueMatches.filter((match) => match.status !== 'finished')
-  const results = leagueMatches.filter((match) => match.status === 'finished')
+  const goals = leagueMatches.reduce(
+    (total, match) => total + (matchHasScore(match) ? match.homeScore + match.awayScore : 0),
+    0,
+  )
+  const fixtures = leagueMatches
+    .filter((match) => match.status !== 'finished')
+    .sort((a, b) => Date.parse(a.kickoff) - Date.parse(b.kickoff))
+  const results = leagueMatches
+    .filter((match) => match.status === 'finished')
+    .sort((a, b) => Date.parse(b.kickoff) - Date.parse(a.kickoff))
 
   const chartData = useMemo(
     () =>
@@ -133,7 +143,7 @@ export function LeagueDetailPage() {
                     : 'border-white/[0.07] bg-white/[0.03] text-muted hover:border-amber/25 hover:text-amber',
                 )}
               >
-                <Star className={cn('h-3.5 w-3.5', favorite && 'fill-current')} />
+                <FavoriteStar active={favorite} className="h-3.5 w-3.5" />
               </button>
             </div>
             <h1 className="mt-4 font-display text-3xl font-extrabold tracking-[-0.03em] text-white sm:text-4xl">
@@ -147,19 +157,21 @@ export function LeagueDetailPage() {
               { label: t('leagueDetail.clubs'), value: teams.length, icon: Users },
               { label: t('leagueDetail.matches'), value: playedMatches.length, icon: CalendarDays },
               { label: t('leagueDetail.goals'), value: goals, icon: Goal },
-              { label: t('leagueDetail.avgPerMatch'), value: formatNumber(playedMatches.length ? goals / playedMatches.length : 0, 1), icon: Target },
+              { label: t('leagueDetail.avgPerMatch'), value: playedMatches.length ? goals / playedMatches.length : 0, decimals: 1, icon: Target },
             ].map((stat) => {
               const Icon = stat.icon
               return (
                 <div
                   key={stat.label}
-                  className="min-w-[110px] rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5"
+                  className="card-hover min-w-[110px] rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5"
                 >
                   <div className="flex items-center gap-1.5 text-[8px] font-bold uppercase tracking-[0.16em] text-muted">
                     <Icon className="h-3 w-3" />
                     {stat.label}
                   </div>
-                  <div className="tabular mt-1 font-display text-xl font-extrabold text-white">{stat.value}</div>
+                  <div className="tabular mt-1 font-display text-xl font-extrabold text-white">
+                    <AnimatedNumber value={stat.value} decimals={stat.decimals ?? 0} duration={0.95} />
+                  </div>
                 </div>
               )
             })}
@@ -168,29 +180,33 @@ export function LeagueDetailPage() {
       </section>
 
       <div className="flex flex-col gap-3 border-b border-white/[0.05] pb-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="no-scrollbar flex gap-1 overflow-x-auto">
+        <div
+          role="tablist"
+          aria-label={t('common.league')}
+          onKeyDown={handleTabKeyDown}
+          className="grid grid-cols-2 gap-1 sm:flex sm:flex-wrap"
+        >
           {tabs.map((item) => {
             const Icon = item.icon
             const active = tab === item.id
             return (
               <button
                 key={item.id}
+                id={`league-tab-${item.id}`}
                 type="button"
+                role="tab"
+                aria-selected={active}
+                aria-controls={`league-tabpanel-${item.id}`}
+                tabIndex={active ? 0 : -1}
                 onClick={() => setTab(item.id)}
                 className={cn(
-                  'relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-[11px] font-semibold transition-colors duration-200',
+                  'relative inline-flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-3 py-2.5 text-[11px] font-semibold transition-colors duration-200 sm:py-2',
                   active
                     ? 'text-accent'
                     : 'text-muted hover:bg-white/[0.035] hover:text-slate-200',
                 )}
               >
-                {active && (
-                  <motion.span
-                    layoutId="league-tab"
-                    className="absolute inset-0 rounded-lg bg-accent/10 ring-1 ring-inset ring-accent/20"
-                    transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 38 }}
-                  />
-                )}
+                {active && <TabIndicator layoutId="league-tab" className="rounded-lg" />}
                 <Icon className="relative h-3.5 w-3.5" />
                 <span className="relative">{t(`leagueDetail.${item.id}`)}</span>
               </button>
@@ -199,7 +215,7 @@ export function LeagueDetailPage() {
         </div>
         <Link
           to="/analytics"
-          className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-muted transition hover:text-accent"
+          className="inline-flex items-center gap-1.5 self-start text-[10px] font-bold uppercase tracking-[0.14em] text-muted transition hover:text-accent sm:self-auto"
         >
           {t('leagueDetail.leagueAnalytics')}
           <ArrowUpRight className="h-3.5 w-3.5" />
@@ -208,18 +224,18 @@ export function LeagueDetailPage() {
 
       <AnimatePresence mode="wait" initial={false}>
       {tab === 'overview' && (
-        <motion.div key="overview" initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? { opacity: 1 } : { opacity: 0, y: -6 }} transition={{ duration: 0.22 }}>
+        <TabPanel key="overview" id="league-tabpanel-overview" role="tabpanel" aria-labelledby="league-tab-overview">
           <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,0.65fr)]">
             <div className="card overflow-hidden p-4">
               <SectionHeader
                 icon={Trophy}
                 title={t('leagueDetail.leagueTable')}
                 subtitle={t('leagueDetail.currentStandings')}
-                action={{ label: t('common.fullTable'), to: `/leagues/${league.id}` }}
+                action={{ label: t('common.fullTable'), to: `/leagues/${league.id}?tab=standings` }}
                 className="mb-2"
               />
               <button type="button" onClick={() => setTab('standings')} className="block w-full text-left">
-                <StandingTable rows={rows.slice(0, 6)} />
+                <StandingTable rows={rows} />
               </button>
             </div>
 
@@ -283,11 +299,11 @@ export function LeagueDetailPage() {
               </div>
             </div>
           </div>
-        </motion.div>
+        </TabPanel>
       )}
 
       {tab === 'standings' && (
-        <motion.div key="standings" initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? { opacity: 1 } : { opacity: 0, y: -6 }} transition={{ duration: 0.22 }}>
+        <TabPanel key="standings" id="league-tabpanel-standings" role="tabpanel" aria-labelledby="league-tab-standings">
           <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,0.6fr)]">
             <div className="card overflow-hidden">
               <div className="border-b border-white/[0.05] px-4 py-4">
@@ -343,11 +359,11 @@ export function LeagueDetailPage() {
               </div>
             </div>
           </div>
-        </motion.div>
+        </TabPanel>
       )}
 
       {tab === 'fixtures' && (
-        <motion.div key="fixtures" initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? { opacity: 1 } : { opacity: 0, y: -6 }} transition={{ duration: 0.22 }}>
+        <TabPanel key="fixtures" id="league-tabpanel-fixtures" role="tabpanel" aria-labelledby="league-tab-fixtures">
           {fixtureGroups.length === 0 ? (
             <EmptyState
               icon={CalendarDays}
@@ -383,23 +399,32 @@ export function LeagueDetailPage() {
               {results.map((match) => (
                 <MatchRow key={match.id} match={match} />
               ))}
+              {results.length === 0 && (
+                <p className="px-3 py-6 text-center text-xs text-muted md:col-span-2">{t('leagueDetail.noResults')}</p>
+              )}
             </div>
           </div>
-        </motion.div>
+        </TabPanel>
       )}
 
       {tab === 'stats' && (
-        <motion.div key="stats" initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? { opacity: 1 } : { opacity: 0, y: -6 }} transition={{ duration: 0.22 }}>
+        <TabPanel key="stats" id="league-tabpanel-stats" role="tabpanel" aria-labelledby="league-tab-stats">
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {[
               { label: t('leagueDetail.goalsScored'), value: goals, hint: t('leagueDetail.allPlayed') },
-              { label: t('leagueDetail.goalsPerMatch'), value: formatNumber(playedMatches.length ? goals / playedMatches.length : 0, 2), hint: t('leagueDetail.leagueAverage') },
+              { label: t('leagueDetail.goalsPerMatch'), value: playedMatches.length ? goals / playedMatches.length : 0, decimals: 2, hint: t('leagueDetail.leagueAverage') },
               { label: t('leagueDetail.clubsTracked', { count: teams.length }), value: teams.length, hint: t('leagueDetail.inThisDemo') },
               { label: t('leagueDetail.topAttack'), value: chartData[0]?.name ?? '—', hint: t('matches.goals', { count: chartData[0]?.goals ?? 0 }) },
             ].map((stat) => (
-              <div key={stat.label} className="card p-4">
+              <div key={stat.label} className="card card-spotlight p-4">
                 <div className="label">{stat.label}</div>
-                <div className="tabular mt-1 font-display text-2xl font-extrabold text-white">{stat.value}</div>
+                <div className="tabular mt-1 font-display text-2xl font-extrabold text-white">
+                  {typeof stat.value === 'number' ? (
+                    <AnimatedNumber value={stat.value} decimals={stat.decimals ?? 0} duration={0.95} />
+                  ) : (
+                    stat.value
+                  )}
+                </div>
                 <div className="mt-0.5 text-[10px] text-muted">{stat.hint}</div>
               </div>
             ))}
@@ -408,26 +433,9 @@ export function LeagueDetailPage() {
           <div className="mt-4 grid gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)]">
             <div className="card p-4">
               <SectionHeader icon={BarChart3} title={t('leagueDetail.goalsByClub')} subtitle={t('leagueDetail.scoredVsConceded')} className="mb-4" />
-              <div className="h-[300px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={chartData} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
-                    <XAxis dataKey="name" tick={axisTickStyle} axisLine={false} tickLine={false} />
-                    <YAxis tick={axisTickStyle} axisLine={false} tickLine={false} />
-                    <Tooltip
-                      contentStyle={chartTooltipStyle}
-                      labelStyle={{ color: '#7c8d83' }}
-                      cursor={{ fill: 'rgba(255,255,255,.03)' }}
-                    />
-                    <Bar dataKey="goals" name={t('leagueDetail.goals2')} radius={[4, 4, 0, 0]}>
-                      {chartData.map((entry) => (
-                        <Cell key={entry.teamId} fill={entry.teamId === chartData[0]?.teamId ? '#3ddc84' : '#2f7d55'} />
-                      ))}
-                    </Bar>
-                    <Bar dataKey="conceded" name={t('leagueDetail.conceded')} fill="rgba(255,255,255,.12)" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+              <LazyChart className="h-[300px] w-full">
+                <LeagueGoalsByClubChart data={chartData} />
+              </LazyChart>
             </div>
 
             <div className="card p-4">
@@ -439,7 +447,7 @@ export function LeagueDetailPage() {
               </div>
             </div>
           </div>
-        </motion.div>
+        </TabPanel>
       )}
       </AnimatePresence>
     </div>

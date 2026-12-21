@@ -96,8 +96,12 @@ export const playerPhotoUrls: Record<string, string> = {
 // TeamCrest walks this list on <img> load errors and only falls back to the
 // team code when it is exhausted. Storage-first means an uploaded object is
 // used even while teams.logo_url still points at the old CDN.
+// Local copies are preferred (public/images/teams/<id>.webp, generated for every
+// team in the verified 2026/27 dataset), then our Storage copy, then the API/demo
+// value, then the original external CDN. TeamCrest walks this list on load errors.
 export function getTeamLogoSources(teamId: string, provided?: string | null): string[] {
-  return [...new Set([teamLogoStorageUrls[teamId], provided, teamLogoUrls[teamId]].filter(Boolean) as string[])]
+  const local = `/images/teams/${teamId}.webp`
+  return [...new Set([provided, local, teamLogoStorageUrls[teamId], teamLogoUrls[teamId]].filter(Boolean) as string[])]
 }
 
 export function getTeamLogoUrl(teamId: string): string | undefined {

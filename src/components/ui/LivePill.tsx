@@ -22,10 +22,10 @@ export function LivePill({
       className={cn(
         'inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[10px] font-bold uppercase tracking-[0.12em] transition-colors duration-300',
         isLive
-          ? 'border-accent/25 bg-accent/10 text-accent shadow-[0_0_0_1px_rgba(61,220,132,0.04)]'
+          ? 'border-accent/25 bg-accent/10 text-accent shadow-[0_0_18px_-10px_rgba(0,255,102,0.85)]'
           : isHalf
             ? 'border-amber/25 bg-amber/10 text-amber'
-            : 'border-white/10 bg-white/5 text-slate-300',
+            : 'border-white/[0.08] bg-white/[0.035] text-slate-300',
         className,
       )}
     >
@@ -45,9 +45,12 @@ export function LivePill({
         <span className="h-1 w-1 rounded-full bg-current/70" />
       )}
       {showLabel && (
-        <span className="tabular">
-          {isLive ? `${match.minute ?? 0}'` : isHalf ? t('status.halfTime') : match.status === 'finished' ? t('status.fullTime') : match.time}
-        </span>
+        <>
+          {isLive && <span className="sr-only">{t('status.live')} </span>}
+          <span className="tabular">
+            {isLive ? `${match.minute ?? 0}'` : isHalf ? t('status.halfTime') : match.status === 'finished' ? t('status.fullTime') : match.time}
+          </span>
+        </>
       )}
     </span>
   )

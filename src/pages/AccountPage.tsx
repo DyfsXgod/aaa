@@ -1,6 +1,7 @@
 ﻿import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
   CalendarDays,
   CheckCircle2,
@@ -31,14 +32,17 @@ import {
   validateAvatarFile,
   type AvatarStorageClient,
 } from '../lib/avatarUpload'
-import { supabase } from '../lib/supabase'
+import { getSupabaseSync, loadSupabase } from '../lib/supabase'
 import { fetchProfileWithFreshSession, getFreshAccessTokenForUser } from '../lib/sessionAccess'
 import { getAvatarImageSrc, getProfileDisplay } from '../lib/profileData'
 import { profileStore } from '../lib/profileStore'
 import { useCurrentProfile } from '../lib/useCurrentProfile'
 import { emitProfileUpdated } from '../lib/profileUpdates'
-import { LANGUAGES, LANGUAGE_STORAGE_KEY, persistLanguage, type LanguageCode } from '../i18n'
+import { LANGUAGES, LANGUAGE_STORAGE_KEY, changeLanguageSmooth, persistLanguage, type LanguageCode } from '../i18n'
 import { useLanguageSync } from '../i18n/useLanguageSync'
+import { FadeIn } from '../components/ui/FadeIn'
+import { Logo } from '../components/ui/Logo'
+import { Spinner } from '../components/motion/Spinner'
 
 interface AvatarPreview {
   url: string
@@ -54,6 +58,7 @@ type AvatarStage = 'optimizing' | 'uploading' | 'saving'
 export function AccountPage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
+  const reduce = useReducedMotion()
   const {
     user,
     session,
@@ -128,7 +133,7 @@ export function AccountPage() {
       let hasLocalLanguage = false
       try { hasLocalLanguage = Boolean(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)) } catch { /* storage unavailable */ }
       if (!hasLocalLanguage && profile.language && LANGUAGES.some((item) => item.code === profile.language)) {
-        void i18n.changeLanguage(profile.language).catch((error) => {
+        void changeLanguageSmooth(i18n, profile.language as LanguageCode).catch((error) => {
           console.error('[i18n] failed to apply profile language', error)
         })
         persistLanguage(profile.language as (typeof LANGUAGES)[number]['code'])
@@ -200,7 +205,7 @@ export function AccountPage() {
     let active = true
     void (async () => {
       const loaded = await fetchProfileWithFreshSession(
-        supabase,
+        getSupabaseSync(),
         expectedUserId,
         (options) => fetchProfile(options),
       )
@@ -282,11 +287,11 @@ export function AccountPage() {
         aria-label={t('account.profileLoading')}
       >
         <div
-          className="h-8 w-40 animate-pulse rounded-lg bg-white/[0.06]"
+          className="skeleton h-8 w-40"
           aria-hidden="true"
         />
         <div
-          className="mt-6 h-40 animate-pulse rounded-2xl bg-white/[0.04]"
+          className="skeleton mt-6 h-40 rounded-2xl"
           aria-hidden="true"
         />
       </div>
@@ -349,7 +354,7 @@ export function AccountPage() {
     // Recover the profile first so username state/previousUsername stay intact.
     if (!profileLoadedRef.current) {
       const loaded = await fetchProfileWithFreshSession(
-        supabase,
+        getSupabaseSync(),
         requestUserId,
         (options) => fetchProfile(options),
       )
@@ -382,7 +387,7 @@ export function AccountPage() {
 
     const requestAccessToken =
       options?.accessToken?.trim() ||
-      (await getFreshAccessTokenForUser(supabase, requestUserId))
+      (await getFreshAccessTokenForUser(getSupabaseSync(), requestUserId))
     if (!mountedRef.current || activeUserIdRef.current !== requestUserId) return false
     if (!requestAccessToken) {
       setProfileError('session')
@@ -546,7 +551,8 @@ export function AccountPage() {
       return
     }
     const requestUserId = user?.id ?? null
-    if (!requestUserId || !supabase) {
+    const authClient = getSupabaseSync() ?? (await loadSupabase())
+    if (!requestUserId || !authClient) {
       setAvatarError('account.avatarSessionExpired')
       return
     }
@@ -556,7 +562,7 @@ export function AccountPage() {
     setAvatarStage('uploading')
     try {
       const result = await uploadAndPersistAvatar({
-        client: supabase as unknown as AvatarStorageClient,
+        client: authClient as unknown as AvatarStorageClient,
         userId: requestUserId,
         blob: preview.blob,
         isCurrentUser: () =>
@@ -634,24 +640,30 @@ export function AccountPage() {
 
   return (
     <div>
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-accent">{t('account.title')}</p>
-          <h1 className="mt-1 font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-            {t('account.profile')}
-          </h1>
+      <FadeIn>
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <Logo compact imgClassName="h-11" />
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-accent">{t('account.title')}</p>
+              <h1 className="mt-1 font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+                {t('account.profile')}
+              </h1>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => void handleSignOut()}
+            className="flex items-center gap-2 rounded-xl border border-white/[0.08] px-3.5 py-2 text-xs font-semibold text-slate-300 transition hover:border-danger/30 hover:text-danger active:scale-[0.98]"
+          >
+            <LogOut className="h-4 w-4" />
+            {t('auth.signOut')}
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => void handleSignOut()}
-          className="flex items-center gap-2 rounded-xl border border-white/[0.08] px-3.5 py-2 text-xs font-semibold text-slate-300 transition hover:border-danger/30 hover:text-danger"
-        >
-          <LogOut className="h-4 w-4" />
-          {t('auth.signOut')}
-        </button>
-      </div>
+      </FadeIn>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
+        <FadeIn delay={0.04}>
         <section className="rounded-2xl border border-white/[0.07] bg-panel p-5 sm:p-6">
           <h2 className="font-display text-lg font-bold text-white">{t('account.settings')}</h2>
 
@@ -659,7 +671,7 @@ export function AccountPage() {
             {headerProfilePending ? (
               <>
                 <span
-                  className="h-14 w-14 shrink-0 animate-pulse rounded-full bg-white/[0.08] ring-2 ring-white/10"
+                  className="skeleton h-14 w-14 shrink-0 rounded-full"
                   aria-hidden="true"
                 />
                 <div
@@ -668,11 +680,11 @@ export function AccountPage() {
                   aria-label={t('account.profileLoading')}
                 >
                   <span
-                    className="block h-4 w-28 max-w-full animate-pulse rounded bg-white/[0.08]"
+                    className="skeleton block h-4 w-28 max-w-full"
                     aria-hidden="true"
                   />
                   <span
-                    className="mt-2 block h-3 w-40 max-w-full animate-pulse rounded bg-white/[0.05]"
+                    className="skeleton mt-2 block h-3 w-40 max-w-full"
                     aria-hidden="true"
                   />
                   <span className="sr-only">{t('account.profileLoading')}</span>
@@ -685,6 +697,8 @@ export function AccountPage() {
                     key={displayedAvatarUrl}
                     src={displayedAvatarUrl}
                     alt={avatarPreview ? t('account.avatarPreview') : t('account.avatar')}
+                    width={56}
+                    height={56}
                     className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-white/10"
                     referrerPolicy="no-referrer"
                     onError={() => {
@@ -784,7 +798,7 @@ export function AccountPage() {
 
             {avatarStage && (
               <p role="status" className="mt-3 flex items-center gap-2 text-[11px] text-accent">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <Spinner className="h-3.5 w-3.5" />
                 {t(
                   avatarStage === 'optimizing'
                     ? 'account.avatarOptimizing'
@@ -800,6 +814,8 @@ export function AccountPage() {
                 <img
                   src={avatarPreview.url}
                   alt={t('account.avatarPreview')}
+                  width={64}
+                  height={64}
                   className="h-16 w-16 shrink-0 rounded-xl object-cover ring-1 ring-white/10"
                 />
                 <div className="min-w-0 flex-1">
@@ -819,7 +835,7 @@ export function AccountPage() {
                       className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-[11px] font-bold text-ink transition hover:bg-accentStrong disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {avatarStage === 'uploading' || avatarStage === 'saving' ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <Spinner className="h-3.5 w-3.5" />
                       ) : null}
                       {t('account.avatarSave')}
                     </button>
@@ -875,21 +891,33 @@ export function AccountPage() {
           >
             {saved ? t('account.saved') : t('account.saveChanges')}
           </button>
-          {visibleProfileError && (
-            <p role="alert" className="mt-3 text-xs text-danger">
-              {visibleProfileError === 'load'
-                ? t('account.loadFailed')
-                : visibleProfileError === 'session'
-                  ? t('auth.sessionExpired')
-                  : visibleProfileError === 'metadata'
-                    ? t('account.metadataSyncFailed')
-                    : visibleProfileError === 'inconsistent'
-                      ? t('account.profileSyncInconsistent')
-                      : t('account.saveFailed')}
-            </p>
-          )}
+          <AnimatePresence initial={false}>
+            {visibleProfileError && (
+              <motion.p
+                key={visibleProfileError}
+                role="alert"
+                initial={reduce ? false : { opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reduce ? undefined : { opacity: 0, y: -4 }}
+                transition={{ duration: reduce ? 0 : 0.18 }}
+                className="mt-3 text-xs text-danger"
+              >
+                {visibleProfileError === 'load'
+                  ? t('account.loadFailed')
+                  : visibleProfileError === 'session'
+                    ? t('auth.sessionExpired')
+                    : visibleProfileError === 'metadata'
+                      ? t('account.metadataSyncFailed')
+                      : visibleProfileError === 'inconsistent'
+                        ? t('account.profileSyncInconsistent')
+                        : t('account.saveFailed')}
+              </motion.p>
+            )}
+          </AnimatePresence>
         </section>
+        </FadeIn>
 
+        <FadeIn delay={0.08}>
         <section className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-3">
             <StatCard icon={Users} label={t('account.savedClubs')} value={teamIds.length} />
@@ -904,7 +932,7 @@ export function AccountPage() {
                 <button
                   type="button"
                   onClick={clearAll}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-danger/20 bg-danger/[0.06] px-2.5 py-1.5 text-[11px] font-semibold text-danger transition hover:bg-danger/10"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-danger/20 bg-danger/[0.06] px-2.5 py-1.5 text-[11px] font-semibold text-danger transition hover:bg-danger/10 active:scale-[0.98]"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   {t('account.clearFavorites')}
@@ -959,7 +987,7 @@ export function AccountPage() {
                   type="button"
                   onClick={() => void handleResendVerification()}
                   disabled={resendState === 'sending'}
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-2.5 text-xs font-semibold text-slate-200 transition hover:border-accent/30 hover:text-accent disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-2.5 text-xs font-semibold text-slate-200 transition hover:border-accent/30 hover:text-accent disabled:cursor-not-allowed disabled:opacity-60 active:scale-[0.98]"
                 >
                   {resendState === 'sending' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
                   {resendState === 'sending' ? t('auth.sending') : t('account.resendEmail')}
@@ -967,23 +995,31 @@ export function AccountPage() {
               )}
               <Link
                 to="/account/reset"
-                className="inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-2.5 text-xs font-semibold text-slate-300 transition hover:border-accent/30 hover:text-accent"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-2.5 text-xs font-semibold text-slate-300 transition hover:border-accent/30 hover:text-accent active:scale-[0.98]"
               >
                 <LockKeyhole className="h-3.5 w-3.5" />
                 {t('account.changePassword')}
               </Link>
             </div>
 
-            {resendMessage && (
-              <p
-                role={resendState === 'error' ? 'alert' : 'status'}
-                className={`mt-3 text-xs ${resendState === 'error' ? 'text-danger' : 'text-accent'}`}
-              >
-                {t(resendMessage)}
-              </p>
-            )}
+            <AnimatePresence initial={false}>
+              {resendMessage && (
+                <motion.p
+                  key={resendMessage}
+                  role={resendState === 'error' ? 'alert' : 'status'}
+                  initial={reduce ? false : { opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={reduce ? undefined : { opacity: 0, y: -4 }}
+                  transition={{ duration: reduce ? 0 : 0.18 }}
+                  className={`mt-3 text-xs ${resendState === 'error' ? 'text-danger' : 'text-accent'}`}
+                >
+                  {t(resendMessage)}
+                </motion.p>
+              )}
+            </AnimatePresence>
           </div>
         </section>
+        </FadeIn>
       </div>
     </div>
   )

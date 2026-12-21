@@ -8,11 +8,12 @@ import {
 } from './profileStore'
 import { subscribeToProfileUpdates } from './profileUpdates'
 import { fetchProfileWithFreshSession } from './sessionAccess'
-import { supabase } from './supabase'
+import { loadSupabase } from './supabase'
 
 async function loadProfileForUser(userId: string): Promise<RemoteProfile> {
+  const client = await loadSupabase()
   const result = await fetchProfileWithFreshSession(
-    supabase,
+    client,
     userId,
     (options) => fetchProfile(options),
   )

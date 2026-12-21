@@ -1,52 +1,89 @@
-import { motion, useMotionTemplate, useMotionValue, useReducedMotion, useSpring } from 'framer-motion'
-import type { ReactNode, MouseEvent } from 'react'
-import { useState } from 'react'
+import { motion, useMotionTemplate, useMotionValue, useSpring } from 'framer-motion'
+import type { PointerEvent, ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { motionSpring } from '../../lib/motion'
 import { cn } from '../../lib/utils'
+import { useMotionCapabilities } from '../motion/useMotionCapabilities'
 
-export function TiltCard({
-  children,
-  className,
-  intensity = 7,
-}: {
+interface TiltCardProps {
   children: ReactNode
   className?: string
   intensity?: number
-}) {
-  const reduce = useReducedMotion()
-  const [enabled, setEnabled] = useState(false)
+}
+
+/**
+ * Very light pointer-driven 3D tilt for large interactive cards.
+ * The transform is bound to spring values while engaged so leaving the card
+ * returns smoothly to rest instead of snapping. Touch devices, reduced-motion
+ * users and coarse pointers get a plain wrapper with no motion values or
+ * composited layers.
+ */
+export function TiltCard(props: TiltCardProps) {
+  const { motionOk } = useMotionCapabilities()
+  if (!motionOk) {
+    return (
+      <div data-tilt="idle" className={props.className}>
+        {props.children}
+      </div>
+    )
+  }
+  return <TiltCardMotion {...props} />
+}
+
+function TiltCardMotion({ children, className, intensity = 6 }: TiltCardProps) {
+  const activeRef = useRef(false)
+  const settleTimerRef = useRef<number | null>(null)
+  const [engaged, setEngaged] = useState(false)
   const rx = useMotionValue(0)
   const ry = useMotionValue(0)
-  const sx = useSpring(rx, { stiffness: 220, damping: 20, mass: 0.6 })
-  const sy = useSpring(ry, { stiffness: 220, damping: 20, mass: 0.6 })
-  const transform = useMotionTemplate`perspective(900px) rotateX(${sx}deg) rotateY(${sy}deg)`
+  const sx = useSpring(rx, motionSpring.tilt)
+  const sy = useSpring(ry, motionSpring.tilt)
+  const transform = useMotionTemplate`perspective(1000px) rotateX(${sx}deg) rotateY(${sy}deg)`
 
-  const canTilt = () =>
-    !reduce && typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches
-
-  function onEnter() {
-    if (canTilt()) setEnabled(true)
+  const clearSettleTimer = () => {
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current)
+      settleTimerRef.current = null
+    }
   }
-  function onMove(e: MouseEvent<HTMLDivElement>) {
-    if (!enabled) return
-    const rect = e.currentTarget.getBoundingClientRect()
-    const px = (e.clientX - rect.left) / rect.width
-    const py = (e.clientY - rect.top) / rect.height
+
+  useEffect(() => () => clearSettleTimer(), [])
+
+  function onEnter(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType !== 'mouse') return
+    clearSettleTimer()
+    activeRef.current = true
+    setEngaged(true)
+  }
+
+  function onMove(event: PointerEvent<HTMLDivElement>) {
+    if (!activeRef.current || event.pointerType !== 'mouse') return
+    const rect = event.currentTarget.getBoundingClientRect()
+    const px = (event.clientX - rect.left) / rect.width
+    const py = (event.clientY - rect.top) / rect.height
     rx.set((0.5 - py) * intensity)
     ry.set((px - 0.5) * intensity)
   }
+
   function onLeave() {
-    setEnabled(false)
+    if (!activeRef.current && !engaged) return
+    activeRef.current = false
     rx.set(0)
     ry.set(0)
+    clearSettleTimer()
+    // Let the spring visually settle to rest before removing the transform.
+    settleTimerRef.current = window.setTimeout(() => setEngaged(false), 520)
   }
 
   return (
     <motion.div
-      className={cn('transform-gpu', className)}
-      style={enabled ? { transform, willChange: 'transform' } : undefined}
-      onMouseEnter={onEnter}
-      onMouseMove={onMove}
-      onMouseLeave={onLeave}
+      data-tilt={engaged ? 'active' : 'idle'}
+      className={cn(engaged && 'transform-gpu', className)}
+      style={{ transform: engaged ? transform : 'none' }}
+      onPointerEnter={onEnter}
+      onPointerMove={onMove}
+      onPointerLeave={onLeave}
+      onPointerCancel={onLeave}
     >
       {children}
     </motion.div>

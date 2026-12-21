@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { LucideIcon } from 'lucide-react'
-import { animate, useInView, useReducedMotion } from 'framer-motion'
-import { cn, formatNumber } from '../../lib/utils'
+import { cn } from '../../lib/utils'
+import { AnimatedNumber } from './AnimatedNumber'
 
 interface StatTileProps {
   label: string
@@ -23,46 +22,39 @@ const tones = {
 
 export function StatTile({ label, value, hint, icon: Icon, tone = 'neutral', className }: StatTileProps) {
   useTranslation()
-  const ref = useRef<HTMLDivElement>(null)
-  const inView = useInView(ref, { once: true, margin: '-20px' })
-  const reduce = useReducedMotion()
-  const numeric = typeof value === 'number' ? value : Number(String(value).replace(/,/g, ''))
-  const isNumeric = Number.isFinite(numeric) && /^-?[\d,.]+(\.\d+)?$/.test(String(value).trim())
-  const decimals = String(value).includes('.') ? (String(value).split('.')[1]?.length ?? 0) : 0
-  const [display, setDisplay] = useState(isNumeric ? 0 : value)
-
-  useEffect(() => {
-    if (!isNumeric) {
-      setDisplay(value)
-      return
-    }
-    if (!inView || reduce) {
-      setDisplay(numeric)
-      return
-    }
-    const controls = animate(0, numeric, {
-      duration: 0.9,
-      ease: [0.22, 1, 0.36, 1],
-      onUpdate: (v) => setDisplay(decimals > 0 ? Number(v.toFixed(decimals)) : Math.round(v)),
-    })
-    return () => controls.stop()
-  }, [inView, isNumeric, numeric, reduce, value, decimals])
-
-  const rendered = isNumeric
-    ? formatNumber(Number(display), decimals)
-    : display
+  const raw = String(value).trim()
+  const numeric = typeof value === 'number' ? value : Number(raw.replace(/,/g, ''))
+  const isNumeric = Number.isFinite(numeric) && /^-?[\d,.]+(\.\d+)?$/.test(raw)
+  const decimals = raw.includes('.') ? (raw.split('.')[1]?.length ?? 0) : 0
 
   return (
-    <div ref={ref} className={cn('card group flex items-center gap-3 p-4 transition-transform duration-300 hover:-translate-y-0.5', className)}>
+    <div
+      className={cn(
+        'card card-hover card-spotlight group flex items-center gap-3 p-4',
+        tone === 'blue' && 'card-glow-cyan',
+        className,
+      )}
+    >
       {Icon && (
-        <span className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-xl border transition-transform duration-300 group-hover:scale-105', tones[tone])}>
+        <span
+          className={cn(
+            'grid h-9 w-9 shrink-0 place-items-center rounded-xl border transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-110',
+            tones[tone],
+          )}
+        >
           <Icon className="h-4 w-4" />
         </span>
       )}
       <div className="min-w-0">
         <div className="label truncate">{label}</div>
         <div className="mt-1 flex items-baseline gap-1.5">
-          <span className="tabular font-display text-xl font-extrabold tracking-tight text-white">{rendered}</span>
+          <span className="tabular font-display text-xl font-extrabold tracking-tight text-white">
+            {isNumeric ? (
+              <AnimatedNumber value={numeric} decimals={decimals} duration={0.95} />
+            ) : (
+              raw
+            )}
+          </span>
           {hint && <span className="truncate text-[10px] text-muted">{hint}</span>}
         </div>
       </div>

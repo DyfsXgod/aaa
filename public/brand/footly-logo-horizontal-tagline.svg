@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1220 285" fill="none" role="img" aria-label="FOOTLY — Football Analytics. Deeper Insight.">
+  <defs><clipPath id="ballClip"><circle cx="242" cy="204" r="60" /></clipPath></defs>
+  
+    <g>
+      <g fill="#FFFFFF">
+  <path d="M48 156 C78 128 92 76 124 42 C142 23 166 14 196 14 L294 14 C304 14 306 22 300 30 L282 54 C274 64 262 70 248 70 L178 70 C158 70 142 80 128 96 L78 150 C68 160 54 166 48 156 Z" />
+  <path d="M8 246 C28 214 48 174 76 140 C102 108 134 86 172 86 L272 86 C282 86 284 94 278 102 L258 126 C250 136 238 142 224 142 L172 142 C154 142 138 150 126 164 L68 232 C52 250 28 260 8 246 Z" />
+</g>
+      
+      <rect x="86" y="208" width="22" height="32" rx="1.5" fill="#00FF66" />
+      <rect x="114" y="188" width="22" height="52" rx="1.5" fill="#00FF66" />
+      <rect x="142" y="164" width="22" height="76" rx="1.5" fill="#00FF66" />
+    
+      
+    <g>
+      <circle cx="242" cy="204" r="60" fill="#FFFFFF"  />
+      <g clip-path="url(#ballClip)">
+        <path d="M242.00 184.00 L 261.02 197.82 L 253.76 220.18 L 230.24 220.18 L 222.98 197.82 Z" fill="#FFFFFF" stroke="#0B0F14" stroke-width="4.2" stroke-linejoin="round" />
+        <g fill="#0B0F14"><path d="M277.56 155.05 L 282.83 171.27 L 269.04 181.29 L 255.25 171.27 L 260.52 155.05 Z" /><path d="M299.54 222.70 L 285.75 232.71 L 271.96 222.70 L 277.23 206.48 L 294.27 206.48 Z" /><path d="M242.00 264.50 L 228.21 254.48 L 233.48 238.27 L 250.52 238.27 L 255.79 254.48 Z" /><path d="M184.46 222.70 L 189.73 206.48 L 206.77 206.48 L 212.04 222.70 L 198.25 232.71 Z" /><path d="M206.44 155.05 L 223.48 155.05 L 228.75 171.27 L 214.96 181.29 L 201.17 171.27 Z" /></g>
+        <g fill="none" stroke="#0B0F14" stroke-width="4.2" stroke-linecap="round"><path d="M242.0 184.0 L242.0 144.0" /><path d="M261.0 197.8 L299.1 185.5" /><path d="M253.8 220.2 L277.3 252.5" /><path d="M230.2 220.2 L206.7 252.5" /><path d="M223.0 197.8 L184.9 185.5" /></g>
+      </g>
+    </g>
+  
+    </g>
+  
+  <path d="M392 16 L404 16 L374 250 L362 250 Z" fill="#00FF66" />
+  <g transform="translate(430 18) scale(0.9936000000000001 1.08) skewX(-12)"><g fill="#FFFFFF">
+  <path d="M0 130 L0 38 Q0 10 28 10 L96 10 Q106 10 102 19 L94 37 Q91 44 83 44 L36 44 L36 58 L82 58 Q91 58 88 66 L80 84 Q77 91 69 91 L36 91 L36 130 Z" />
+  <path fill-rule="evenodd" d="M154 10 H216 Q250 10 250 44 V96 Q250 130 216 130 H154 Q120 130 120 96 V44 Q120 10 154 10 Z M164 44 Q152 44 152 56 V84 Q152 96 164 96 H206 Q218 96 218 84 V56 Q218 44 206 44 Z" />
+  <path fill-rule="evenodd" d="M299 10 H361 Q395 10 395 44 V96 Q395 130 361 130 H299 Q265 130 265 96 V44 Q265 10 299 10 Z M309 44 Q297 44 297 56 V84 Q297 96 309 96 H351 Q363 96 363 84 V56 Q363 44 351 44 Z" />
+  <path d="M420 10 H515 Q528 10 525 20 L519 36 Q516 44 506 44 H485 V130 H449 V44 H429 Q419 44 416 36 L410 20 Q407 10 420 10 Z" />
+  <path fill="#00FF66" d="M540 10 H576 V96 H632 Q645 96 642 106 L636 122 Q633 130 623 130 H558 Q540 130 540 112 Z" />
+  <path fill="#00FF66" d="M666 10 H704 Q712 10 715 18 L720 34 L725 18 Q728 10 736 10 H774 Q784 10 778 20 L738 86 V130 H702 V86 L662 20 Q656 10 666 10 Z" />
+</g></g>
+  <text x="420" y="250" font-family="Arial, Helvetica, sans-serif" font-size="47" font-weight="600" font-style="italic" letter-spacing="0.4" fill="#94A3B8">Football Analytics. Deeper Insight.</text>
+</svg>

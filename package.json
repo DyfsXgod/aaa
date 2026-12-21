@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/favorites.test.ts tests/languageSync.test.ts tests/authSignOut.test.ts tests/apiBaseUrl.test.ts tests/i18n.test.ts tests/authValidation.test.ts tests/signUp.test.ts tests/formHelpers.test.ts tests/pendingStorage.test.ts tests/avatarUpload.test.ts tests/sessionAccess.test.ts tests/profileData.test.ts tests/profileLoading.test.ts tests/matchSource.test.ts"
+    "test": "node --test tests/favorites.test.ts tests/languageSync.test.ts tests/authSignOut.test.ts tests/apiBaseUrl.test.ts tests/i18n.test.ts tests/authValidation.test.ts tests/signUp.test.ts tests/formHelpers.test.ts tests/pendingStorage.test.ts tests/avatarUpload.test.ts tests/sessionAccess.test.ts tests/profileData.test.ts tests/profileLoading.test.ts tests/matchSource.test.ts tests/teamDetail.test.ts tests/teamDatabase.test.ts tests/verifiedData.test.ts tests/verifiedMatches.test.ts tests/teamAnalytics.test.ts tests/playerStatistics.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",

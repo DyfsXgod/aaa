@@ -1,8 +1,8 @@
-﻿import { queryOne, queryRows } from "../db/query";
+﻿import { queryOneReadOnly, queryRowsReadOnly } from "../db/query";
 import { LeagueDto, LeagueRow, mapLeagueRow } from "./mappers";
 
 export async function listLeagues(): Promise<LeagueDto[]> {
-  const rows = await queryRows<LeagueRow>(
+  const rows = await queryRowsReadOnly<LeagueRow>(
     `SELECT id, name, short_name, code, country, country_code, season, color, secondary, accent, description
      FROM leagues
      ORDER BY CASE id
@@ -18,7 +18,7 @@ export async function listLeagues(): Promise<LeagueDto[]> {
 }
 
 export async function getLeagueById(id: string): Promise<LeagueDto | null> {
-  const row = await queryOne<LeagueRow>(
+  const row = await queryOneReadOnly<LeagueRow>(
     `SELECT id, name, short_name, code, country, country_code, season, color, secondary, accent, description
      FROM leagues
      WHERE id = $1`,

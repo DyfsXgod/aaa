@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../context/AuthContext'
-import { persistLanguage, type LanguageCode } from './index'
+import { changeLanguageSmooth, persistLanguage, type LanguageCode } from './index'
 import { languageSyncController } from './languageSyncStore'
 
 export function useLanguageSync() {
@@ -25,7 +25,7 @@ export function useLanguageSync() {
       // Fire-and-forget the local switch so its promise is always observed,
       // but start the server sync synchronously to preserve selection order.
       try {
-        const localChange = i18n.changeLanguage(code)
+        const localChange = changeLanguageSmooth(i18n, code)
         void Promise.resolve(localChange).catch((error) => {
           console.error('[i18n] failed to change language', error)
         })

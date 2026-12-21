@@ -45,7 +45,40 @@ export function persistLanguage(code: LanguageCode): void {
 
 function syncDocumentLanguage(code: string) {
   document.documentElement.lang = code
-  document.title = `FOOTLY — ${i18n.t('logo.tagline')}`
+  document.title = `FOOTLY — ${i18n.t('logo.slogan')}`
+}
+
+type ViewTransitionDocument = Document & {
+  startViewTransition?: (callback: () => void | Promise<void>) => { finished: Promise<void> }
+}
+
+/**
+ * Switch language with an optional View Transition crossfade. Falls back to an
+ * immediate switch when the API is unavailable or reduced motion is preferred.
+ */
+export async function changeLanguageSmooth(
+  instance: Pick<typeof i18n, 'changeLanguage'>,
+  code: LanguageCode,
+): Promise<void> {
+  const viewDocument = document as ViewTransitionDocument
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+  if (typeof viewDocument.startViewTransition === 'function' && !reduceMotion) {
+    let changePromise: Promise<unknown> | null = null
+    try {
+      const transition = viewDocument.startViewTransition(() => {
+        changePromise = instance.changeLanguage(code)
+        return changePromise.then(() => undefined)
+      })
+      await transition.finished.catch(() => undefined)
+      if (changePromise) {
+        await changePromise
+        return
+      }
+    } catch (error) {
+      if (changePromise) throw error
+    }
+  }
+  await instance.changeLanguage(code)
 }
 
 i18n.on('languageChanged', syncDocumentLanguage)

@@ -18,6 +18,8 @@ CREATE TABLE IF NOT EXISTS leagues (
   secondary TEXT NOT NULL,
   accent TEXT NOT NULL,
   description TEXT NOT NULL,
+  provider TEXT,
+  external_id TEXT,
   CONSTRAINT leagues_code_not_blank CHECK (btrim(code) <> ''),
   CONSTRAINT leagues_name_not_blank CHECK (btrim(name) <> '')
 );
@@ -30,15 +32,24 @@ CREATE TABLE IF NOT EXISTS teams (
   code TEXT NOT NULL,
   city TEXT NOT NULL,
   stadium TEXT NOT NULL,
-  founded INTEGER NOT NULL,
+  founded INTEGER,
   coach TEXT NOT NULL,
+  logo_url TEXT,
   primary_color TEXT NOT NULL,
   secondary_color TEXT NOT NULL,
   accent_color TEXT NOT NULL,
   form TEXT[] NOT NULL DEFAULT '{}'::TEXT[],
-  CONSTRAINT teams_founded_check CHECK (founded >= 1850 AND founded <= 2100),
+  provider TEXT,
+  external_id TEXT,
+  CONSTRAINT teams_founded_check CHECK (founded IS NULL OR (founded >= 1850 AND founded <= 2100)),
   CONSTRAINT teams_form_values_check CHECK (form <@ ARRAY['W', 'D', 'L']::TEXT[]),
   CONSTRAINT teams_league_code_unique UNIQUE (league_id, code)
+);
+
+CREATE TABLE IF NOT EXISTS team_leagues (
+  team_id TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+  league_id TEXT NOT NULL REFERENCES leagues(id) ON DELETE CASCADE,
+  PRIMARY KEY (team_id, league_id)
 );
 
 CREATE TABLE IF NOT EXISTS players (
@@ -47,17 +58,20 @@ CREATE TABLE IF NOT EXISTS players (
   name TEXT NOT NULL,
   short_name TEXT NOT NULL,
   position TEXT NOT NULL,
-  nationality TEXT NOT NULL,
-  country_code TEXT NOT NULL,
-  age INTEGER NOT NULL,
-  height_cm INTEGER NOT NULL,
-  foot TEXT NOT NULL,
-  shirt_number INTEGER NOT NULL,
+  nationality TEXT,
+  country_code TEXT,
+  age INTEGER,
+  height_cm INTEGER,
+  foot TEXT,
+  shirt_number INTEGER,
+  photo_url TEXT,
+  provider TEXT,
+  external_id TEXT,
   CONSTRAINT players_position_check CHECK (position IN ('GK', 'DF', 'MF', 'FW')),
-  CONSTRAINT players_foot_check CHECK (foot IN ('Left', 'Right')),
-  CONSTRAINT players_age_check CHECK (age BETWEEN 14 AND 60),
-  CONSTRAINT players_height_cm_check CHECK (height_cm BETWEEN 140 AND 230),
-  CONSTRAINT players_shirt_number_check CHECK (shirt_number BETWEEN 1 AND 99),
+  CONSTRAINT players_foot_check CHECK (foot IS NULL OR foot IN ('Left', 'Right')),
+  CONSTRAINT players_age_check CHECK (age IS NULL OR (age BETWEEN 14 AND 60)),
+  CONSTRAINT players_height_cm_check CHECK (height_cm IS NULL OR (height_cm BETWEEN 140 AND 230)),
+  CONSTRAINT players_shirt_number_check CHECK (shirt_number IS NULL OR (shirt_number BETWEEN 1 AND 99)),
   CONSTRAINT players_team_shirt_number_unique UNIQUE (team_id, shirt_number)
 );
 
@@ -67,11 +81,11 @@ CREATE TABLE IF NOT EXISTS player_season_stats (
   apps INTEGER NOT NULL,
   goals INTEGER NOT NULL,
   assists INTEGER NOT NULL,
-  rating NUMERIC(3, 1) NOT NULL,
+  rating NUMERIC(3, 1),
   minutes INTEGER NOT NULL,
   yellow_cards INTEGER NOT NULL,
   red_cards INTEGER NOT NULL,
-  xg NUMERIC(4, 1) NOT NULL,
+  xg NUMERIC(4, 1),
   PRIMARY KEY (player_id, season),
   CONSTRAINT player_season_stats_apps_check CHECK (apps >= 0),
   CONSTRAINT player_season_stats_goals_check CHECK (goals >= 0),
@@ -79,8 +93,8 @@ CREATE TABLE IF NOT EXISTS player_season_stats (
   CONSTRAINT player_season_stats_minutes_check CHECK (minutes >= 0),
   CONSTRAINT player_season_stats_yellow_cards_check CHECK (yellow_cards >= 0),
   CONSTRAINT player_season_stats_red_cards_check CHECK (red_cards >= 0),
-  CONSTRAINT player_season_stats_rating_check CHECK (rating >= 0 AND rating <= 10),
-  CONSTRAINT player_season_stats_xg_check CHECK (xg >= 0)
+  CONSTRAINT player_season_stats_rating_check CHECK (rating IS NULL OR (rating >= 0 AND rating <= 10)),
+  CONSTRAINT player_season_stats_xg_check CHECK (xg IS NULL OR xg >= 0)
 );
 
 CREATE TABLE IF NOT EXISTS matches (
@@ -94,15 +108,20 @@ CREATE TABLE IF NOT EXISTS matches (
   time_label TEXT NOT NULL,
   kickoff_at TIMESTAMPTZ NOT NULL,
   venue TEXT NOT NULL,
-  home_score INTEGER NOT NULL,
-  away_score INTEGER NOT NULL,
+  home_score INTEGER,
+  away_score INTEGER,
   halftime_home_score INTEGER,
   halftime_away_score INTEGER,
   featured BOOLEAN NOT NULL DEFAULT FALSE,
+  provider TEXT,
+  external_id TEXT,
   CONSTRAINT matches_status_check CHECK (status IN ('live', 'halftime', 'scheduled', 'finished')),
   CONSTRAINT matches_team_distinct_check CHECK (home_team_id <> away_team_id),
   CONSTRAINT matches_minute_check CHECK (minute IS NULL OR (minute >= 0 AND minute <= 130)),
-  CONSTRAINT matches_scores_check CHECK (home_score >= 0 AND away_score >= 0),
+  CONSTRAINT matches_scores_check CHECK (
+    (home_score IS NULL OR home_score >= 0)
+    AND (away_score IS NULL OR away_score >= 0)
+  ),
   CONSTRAINT matches_halftime_scores_check CHECK (
     (halftime_home_score IS NULL AND halftime_away_score IS NULL)
     OR (
@@ -110,8 +129,8 @@ CREATE TABLE IF NOT EXISTS matches (
       AND halftime_away_score IS NOT NULL
       AND halftime_home_score >= 0
       AND halftime_away_score >= 0
-      AND halftime_home_score <= home_score
-      AND halftime_away_score <= away_score
+      AND (home_score IS NULL OR halftime_home_score <= home_score)
+      AND (away_score IS NULL OR halftime_away_score <= away_score)
     )
   )
 );
@@ -131,41 +150,53 @@ CREATE TABLE IF NOT EXISTS match_events (
 
 CREATE TABLE IF NOT EXISTS match_stats (
   match_id TEXT PRIMARY KEY REFERENCES matches(id) ON DELETE CASCADE ON UPDATE CASCADE,
-  possession_home INTEGER NOT NULL,
-  possession_away INTEGER NOT NULL,
-  shots_home INTEGER NOT NULL,
-  shots_away INTEGER NOT NULL,
-  shots_on_target_home INTEGER NOT NULL,
-  shots_on_target_away INTEGER NOT NULL,
-  corners_home INTEGER NOT NULL,
-  corners_away INTEGER NOT NULL,
-  fouls_home INTEGER NOT NULL,
-  fouls_away INTEGER NOT NULL,
-  offsides_home INTEGER NOT NULL,
-  offsides_away INTEGER NOT NULL,
-  yellow_cards_home INTEGER NOT NULL,
-  yellow_cards_away INTEGER NOT NULL,
-  red_cards_home INTEGER NOT NULL,
-  red_cards_away INTEGER NOT NULL,
-  xg_home NUMERIC(4, 2) NOT NULL,
-  xg_away NUMERIC(4, 2) NOT NULL,
+  possession_home INTEGER,
+  possession_away INTEGER,
+  shots_home INTEGER,
+  shots_away INTEGER,
+  shots_on_target_home INTEGER,
+  shots_on_target_away INTEGER,
+  corners_home INTEGER,
+  corners_away INTEGER,
+  fouls_home INTEGER,
+  fouls_away INTEGER,
+  offsides_home INTEGER,
+  offsides_away INTEGER,
+  yellow_cards_home INTEGER,
+  yellow_cards_away INTEGER,
+  red_cards_home INTEGER,
+  red_cards_away INTEGER,
+  xg_home NUMERIC(4, 2),
+  xg_away NUMERIC(4, 2),
   CONSTRAINT match_stats_possession_check CHECK (
-    possession_home BETWEEN 0 AND 100
-    AND possession_away BETWEEN 0 AND 100
-    AND possession_home + possession_away = 100
+    (possession_home IS NULL AND possession_away IS NULL)
+    OR (
+      possession_home BETWEEN 0 AND 100
+      AND possession_away BETWEEN 0 AND 100
+      AND possession_home + possession_away = 100
+    )
   ),
   CONSTRAINT match_stats_non_negative_check CHECK (
-    shots_home >= 0 AND shots_away >= 0
-    AND shots_on_target_home >= 0 AND shots_on_target_away >= 0
-    AND corners_home >= 0 AND corners_away >= 0
-    AND fouls_home >= 0 AND fouls_away >= 0
-    AND offsides_home >= 0 AND offsides_away >= 0
-    AND yellow_cards_home >= 0 AND yellow_cards_away >= 0
-    AND red_cards_home >= 0 AND red_cards_away >= 0
-    AND xg_home >= 0 AND xg_away >= 0
+    (shots_home IS NULL OR shots_home >= 0)
+    AND (shots_away IS NULL OR shots_away >= 0)
+    AND (shots_on_target_home IS NULL OR shots_on_target_home >= 0)
+    AND (shots_on_target_away IS NULL OR shots_on_target_away >= 0)
+    AND (corners_home IS NULL OR corners_home >= 0)
+    AND (corners_away IS NULL OR corners_away >= 0)
+    AND (fouls_home IS NULL OR fouls_home >= 0)
+    AND (fouls_away IS NULL OR fouls_away >= 0)
+    AND (offsides_home IS NULL OR offsides_home >= 0)
+    AND (offsides_away IS NULL OR offsides_away >= 0)
+    AND (yellow_cards_home IS NULL OR yellow_cards_home >= 0)
+    AND (yellow_cards_away IS NULL OR yellow_cards_away >= 0)
+    AND (red_cards_home IS NULL OR red_cards_home >= 0)
+    AND (red_cards_away IS NULL OR red_cards_away >= 0)
+    AND (xg_home IS NULL OR xg_home >= 0)
+    AND (xg_away IS NULL OR xg_away >= 0)
   ),
   CONSTRAINT match_stats_shots_on_target_check CHECK (
-    shots_on_target_home <= shots_home AND shots_on_target_away <= shots_away
+    (shots_on_target_home IS NULL OR shots_home IS NULL OR shots_on_target_home <= shots_home)
+    AND (shots_on_target_away IS NULL OR shots_away IS NULL OR shots_on_target_away <= shots_away)
   )
 );
 
@@ -207,4 +238,16 @@ CREATE INDEX IF NOT EXISTS idx_match_events_match_id_sort_order ON match_events 
 CREATE INDEX IF NOT EXISTS idx_match_events_team_id ON match_events (team_id);
 CREATE INDEX IF NOT EXISTS idx_standings_league_season_position ON standings (league_id, season, position);
 
+-- External provider ids: NULL rows never collide, so the sync is idempotent
+-- without affecting the existing demo rows.
+CREATE UNIQUE INDEX IF NOT EXISTS ux_leagues_provider_external_id ON leagues (provider, external_id);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_teams_provider_external_id ON teams (provider, external_id);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_players_provider_external_id ON players (provider, external_id);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_matches_provider_external_id ON matches (provider, external_id);
+CREATE INDEX IF NOT EXISTS idx_team_leagues_league_id
+  ON team_leagues (league_id);
+
+CREATE INDEX IF NOT EXISTS idx_team_leagues_team_id
+  ON team_leagues (team_id);
+  
 COMMIT;

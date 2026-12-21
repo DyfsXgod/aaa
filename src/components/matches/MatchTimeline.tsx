@@ -27,7 +27,7 @@ export function MatchTimeline({ match, limit }: { match: Match; limit?: number }
   if (shown.length === 0) {
     return (
       <p className="rounded-xl border border-dashed border-white/[0.08] px-4 py-6 text-center text-xs text-muted">
-        {t('timeline.noEvents')}
+        {match.status === 'finished' ? t('timeline.noEventsFinished') : t('timeline.noEvents')}
       </p>
     )
   }
@@ -57,7 +57,11 @@ export function MatchTimeline({ match, limit }: { match: Match; limit?: number }
             >
               <Icon className={cn('h-3 w-3', fill && 'fill-current')} />
             </span>
-            <div className="flex items-start justify-between gap-3 rounded-lg px-1.5 py-0.5 -mx-1.5 transition-colors duration-200 hover:bg-white/[0.02]">
+            <motion.div
+              whileHover={reduce ? undefined : { x: 3 }}
+              transition={{ duration: 0.18, ease: easeOut }}
+              className="flex items-start justify-between gap-3 rounded-lg px-1.5 py-0.5 -mx-1.5 transition-colors duration-200 hover:bg-white/[0.03]"
+            >
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                   <span className="tabular text-[11px] font-extrabold text-accent">{event.minute}'</span>
@@ -70,7 +74,7 @@ export function MatchTimeline({ match, limit }: { match: Match; limit?: number }
                 <span className="hidden text-[10px] font-medium text-muted sm:block">{team.shortName}</span>
                 <TeamCrest team={team} size="xs" />
               </span>
-            </div>
+            </motion.div>
           </motion.li>
         )
       })}

@@ -1,5 +1,5 @@
 import type { PoolClient } from "pg";
-import { queryOne, queryRows } from "../db/query";
+import { queryOneReadOnly, queryRowsReadOnly } from "../db/query";
 import { withTransaction } from "../db/transaction";
 import { AppError } from "../middleware/error";
 
@@ -44,7 +44,7 @@ function usernameTakenError(): AppError {
 }
 
 export async function getProfile(userId: string): Promise<ProfileRow | null> {
-  return queryOne<ProfileRow>(
+  return queryOneReadOnly<ProfileRow>(
     `SELECT user_id, username, avatar_url, language
      FROM profiles
      WHERE user_id = $1`,
@@ -72,7 +72,7 @@ export async function isUsernameAvailable(username: string, excludeUserId?: stri
   // availability check matches the unique index on lower(username) and the
   // transactional advisory-lock check below.
   const candidate = username.trim();
-  const row = await queryOne<{ user_id: string }>(
+  const row = await queryOneReadOnly<{ user_id: string }>(
     `SELECT user_id
      FROM profiles
      WHERE lower(username) = lower($1)
@@ -163,7 +163,7 @@ export async function updateProfile(userId: string, update: ProfileUpdate): Prom
 }
 
 export async function getFavorites(userId: string): Promise<FavoriteRow[]> {
-  return queryRows<FavoriteRow>(
+  return queryRowsReadOnly<FavoriteRow>(
     `SELECT entity_type, entity_id
      FROM user_favorites
      WHERE user_id = $1

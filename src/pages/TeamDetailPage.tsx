@@ -1,79 +1,114 @@
 import { useMemo } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
   ArrowLeft,
   ArrowUpRight,
-  Award,
+  BarChart3,
   Building2,
-  CalendarDays,
-  ChevronRight,
-  Goal,
+  ListOrdered,
   MapPin,
-  Shield,
-  Star,
   Trophy,
-  UserRound,
   Users,
 } from 'lucide-react'
-import {
-  Bar,
-  BarChart,
-  Cell,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-} from 'recharts'
-import { squadForTeam } from '../data'
 import { useFootballData } from '../context/FootballDataContext'
-import { chartTooltipStyle } from '../lib/chart'
-import { cn, formatMatchDateLabel, formatNumber } from '../lib/utils'
 import { useFavorites } from '../context/FavoritesContext'
-import { FadeIn } from '../components/ui/FadeIn'
+import { playersForTeam } from '../data/playerCollections'
+import { useLeaguePlayers } from '../lib/usePlayerData'
+import { buildTeamAnalytics } from '../lib/teamAnalytics'
+import { cn, localizeCountry } from '../lib/utils'
+import { easeOut } from '../lib/motion'
+import { CoachAvatar } from '../components/teams/CoachAvatar'
+import { TeamDetailsTab } from '../components/teams/TeamDetailsTab'
+import { TeamMatchesPanel } from '../components/teams/TeamMatchesPanel'
+import { TeamSquadPanel, TeamStatisticsPanel } from '../components/teams/TeamAnalyticsPanel'
+import { TeamStandingsTab } from '../components/teams/TeamStandingsTab'
+import { CountryFlag } from '../components/ui/CountryFlag'
 import { TeamCrest } from '../components/ui/TeamCrest'
-import { PlayerAvatar } from '../components/ui/PlayerAvatar'
-import { FormPills } from '../components/ui/FormPills'
-import { RatingRing } from '../components/ui/RatingRing'
-import { SectionHeader } from '../components/ui/SectionHeader'
-import { StandingTable } from '../components/leagues/StandingTable'
-import { MatchRow } from '../components/matches/MatchRow'
+import { DataError, DataLoading } from '../components/ui/DataState'
+import { TabIndicator, TabPanel, useRovingTabs } from '../components/motion/AnimatedTabs'
+import { FavoriteStar } from '../components/motion/FavoriteStar'
 
 const positionOrder = { GK: 0, DF: 1, MF: 2, FW: 3 } as const
+
+type TeamTab = 'standings' | 'statistics' | 'players' | 'details'
+
+const tabIds: TeamTab[] = ['standings', 'statistics', 'players', 'details']
+
+const tabIcons = {
+  standings: ListOrdered,
+  statistics: BarChart3,
+  players: Users,
+  details: Building2,
+} as const
 
 export function TeamDetailPage() {
   const { t } = useTranslation()
   const { teamId = 'arsenal' } = useParams()
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { getTeam, getLeague, matches, standings } = useFootballData()
+  const reduce = useReducedMotion()
+
   const team = getTeam(teamId)
   const league = getLeague(team.leagueId)
-  const squad = [...squadForTeam(team.id)].sort(
-    (a, b) => positionOrder[a.position] - positionOrder[b.position] || b.stats.goals - a.stats.goals,
+  const country = localizeCountry(league.countryCode, league.country)
+  const tabParam = searchParams.get('tab')
+  const activeTab: TeamTab = tabIds.includes(tabParam as TeamTab)
+    ? (tabParam as TeamTab)
+    : 'standings'
+  const needsSquad = activeTab !== 'standings'
+  const {
+    players: leaguePlayers,
+    loading: squadLoading,
+    error: squadError,
+    retry: retrySquad,
+  } = useLeaguePlayers(team.leagueId, needsSquad)
+  const squad = useMemo(
+    () =>
+      playersForTeam(leaguePlayers, team.id).sort(
+        (a, b) =>
+          positionOrder[a.position] - positionOrder[b.position] ||
+          b.stats.goals - a.stats.goals ||
+          a.name.localeCompare(b.name),
+      ),
+    [leaguePlayers, team.id],
   )
-  const standing = (standings[team.leagueId] ?? []).find((row) => row.teamId === team.id)
-  const teamMatches = matches.filter(
-    (match) => match.homeTeamId === team.id || match.awayTeamId === team.id,
+  const standing = useMemo(
+    () => (standings[team.leagueId] ?? []).find((row) => row.teamId === team.id),
+    [standings, team.id, team.leagueId],
   )
-  const upcoming = teamMatches.filter((match) => match.status !== 'finished')
-  const nextMatch = upcoming[0]
-  const nextOpponent = nextMatch
-    ? getTeam(nextMatch.homeTeamId === team.id ? nextMatch.awayTeamId : nextMatch.homeTeamId)
-    : team
+  const teamMatches = useMemo(
+    () => matches.filter((match) => match.homeTeamId === team.id || match.awayTeamId === team.id),
+    [matches, team.id],
+  )
+  const analytics = useMemo(
+    () =>
+      needsSquad && !squadLoading && !squadError
+        ? buildTeamAnalytics(team, matches, standing, squad)
+        : null,
+    [needsSquad, squadLoading, squadError, team, matches, standing, squad],
+  )
   const { isTeamFavorite, toggleTeam } = useFavorites()
   const favorite = isTeamFavorite(team.id)
-  const topPlayer = [...squad].sort((a, b) => b.stats.rating - a.stats.rating)[0]
-  const formData = useMemo(
-    () =>
-      team.form.map((result, index) => ({
-        game: `#${index + 1}`,
-        points: result === 'W' ? 3 : result === 'D' ? 1 : 0,
-        result,
-      })),
-    [team.form],
-  )
+
+  function selectTab(next: TeamTab) {
+    const nextParams = new URLSearchParams(searchParams)
+    if (next === 'standings') nextParams.delete('tab')
+    else nextParams.set('tab', next)
+    setSearchParams(nextParams, { replace: true })
+  }
+
+  const handleTabKeyDown = useRovingTabs({
+    tabs: tabIds,
+    active: activeTab,
+    onChange: selectTab,
+    idPrefix: 'team-tab',
+  })
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <button
         type="button"
         onClick={() => navigate(-1)}
@@ -83,45 +118,72 @@ export function TeamDetailPage() {
         {t('common.back')}
       </button>
 
-      <section className="card relative overflow-hidden p-5 sm:p-7">
+      <motion.section
+        initial={reduce ? false : { opacity: 0, y: 14, scale: 0.995 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.5, ease: easeOut }}
+        className="card card-spotlight relative overflow-hidden p-5 sm:p-7"
+      >
         <span
           className="pointer-events-none absolute inset-x-0 top-0 h-px"
           style={{ background: `${team.colors.primary}55` }}
         />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-20 -top-24 h-56 w-56 rounded-full blur-3xl"
+          style={{ background: `${team.colors.primary}18` }}
+        />
 
-        <div className="relative flex flex-col gap-7 md:flex-row md:items-center md:justify-between">
-          <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+          <div className="flex min-w-0 flex-col items-start gap-4 sm:flex-row sm:items-start">
             <TeamCrest team={team} size="xl" glow />
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="min-w-0">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+                <h1 className="min-w-0 break-words font-display text-3xl font-extrabold tracking-[-0.03em] text-white sm:text-4xl">
+                  {team.name}
+                </h1>
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/[0.07] bg-white/[0.035] px-2.5 py-1 text-[10px] font-semibold text-slate-200">
+                  <CountryFlag code={league.countryCode} title={country} />
+                  <span>{country}</span>
+                </span>
+              </div>
+
+              <div className="mt-3 flex min-w-0 items-center gap-2.5">
+                <CoachAvatar name={team.coach} photoUrl={team.coachPhotoUrl} size="md" />
+                <div className="min-w-0">
+                  <div className="text-[8px] font-bold uppercase tracking-[0.14em] text-muted">
+                    {t('teamDetail.headCoach')}
+                  </div>
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[13px] font-semibold text-slate-100">
+                    <span className="truncate">{team.coach}</span>
+                    {team.coachNationality && (
+                      <span className="text-[10px] font-medium text-muted">
+                        · {localizeCountry(team.coachCountryCode ?? '', team.coachNationality)}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px] text-muted">
                 <Link
                   to={`/leagues/${league.id}`}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.07] bg-white/[0.03] px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.14em] text-muted transition hover:text-white"
+                  className="inline-flex items-center gap-1.5 font-semibold text-slate-300 transition hover:text-accent"
                 >
                   <Trophy className="h-3 w-3" />
                   {league.name}
                 </Link>
-                <span className="rounded-full border border-white/[0.07] bg-white/[0.03] px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.14em] text-muted">
-                  {t('teamDetail.established', { year: team.founded })}
-                </span>
-              </div>
-              <h1 className="mt-3 font-display text-3xl font-extrabold tracking-[-0.03em] text-white sm:text-4xl">
-                {team.name}
-              </h1>
-              <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
+                <span className="text-white/15">·</span>
                 <span className="inline-flex items-center gap-1">
                   <MapPin className="h-3 w-3" />
                   {team.city}
                 </span>
-                <span className="inline-flex items-center gap-1">
-                  <Building2 className="h-3 w-3" />
-                  {team.stadium}
+                <span className="text-white/15">·</span>
+                <span className="inline-flex min-w-0 items-center gap-1">
+                  <Building2 className="h-3 w-3 shrink-0" />
+                  <span className="break-words">{team.stadium}</span>
                 </span>
-                <span className="inline-flex items-center gap-1">
-                  <UserRound className="h-3 w-3" />
-                  {team.coach}
-                </span>
-              </p>
+              </div>
             </div>
           </div>
 
@@ -136,7 +198,7 @@ export function TeamDetailPage() {
                   : 'border-white/[0.08] bg-white/[0.04] text-slate-200 hover:border-amber/30 hover:text-amber',
               )}
             >
-              <Star className={cn('h-4 w-4', favorite && 'fill-current')} />
+              <FavoriteStar active={favorite} className="h-4 w-4" />
               {favorite ? t('teamDetail.following') : t('teamDetail.follow')}
             </button>
             <Link
@@ -148,224 +210,91 @@ export function TeamDetailPage() {
             </Link>
           </div>
         </div>
+      </motion.section>
 
-        <div className="relative mt-7 grid grid-cols-2 gap-2 border-t border-white/[0.06] pt-5 sm:grid-cols-5">
-          {[
-            { label: t('teamDetail.position'), value: standing ? `#${standing.position}` : '—' },
-            { label: t('teamDetail.points'), value: standing?.points ?? '—' },
-            { label: t('teamDetail.goalsFor'), value: standing?.goalsFor ?? '—' },
-            { label: t('teamDetail.goalsAgainst'), value: standing?.goalsAgainst ?? '—' },
-            { label: t('teamDetail.playersTracked'), value: squad.length },
-          ].map((stat) => (
-            <div key={stat.label}>
-              <div className="text-[8px] font-bold uppercase tracking-[0.16em] text-muted">{stat.label}</div>
-              <div className="tabular mt-1 font-display text-lg font-extrabold text-white">{stat.value}</div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <FadeIn>
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-          <div className="space-y-4">
-            <div className="card overflow-hidden">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.05] px-4 py-3.5">
-                <h2 className="flex items-center gap-2 font-display text-sm font-bold text-white">
-                  <Users className="h-4 w-4 text-accent" />
-                  {t('teamDetail.keyPlayers')}
-                </h2>
-                <Link
-                  to="/players"
-                  className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.12em] text-muted transition hover:text-accent"
+      <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="min-w-0 space-y-4">
+          <div
+            role="tablist"
+            aria-label={t('teamDetail.tabs.ariaLabel')}
+            onKeyDown={handleTabKeyDown}
+            className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/[0.06] bg-panel/70 p-1.5 sm:grid-cols-4"
+          >
+            {tabIds.map((id) => {
+              const Icon = tabIcons[id]
+              const active = activeTab === id
+              return (
+                <button
+                  key={id}
+                  id={`team-tab-${id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-controls={`team-tabpanel-${id}`}
+                  tabIndex={active ? 0 : -1}
+                  onClick={() => selectTab(id)}
+                  className={cn(
+                    'relative inline-flex min-w-0 items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-[10px] font-semibold transition-colors duration-200 active:scale-[0.985] sm:px-3 sm:text-[11px]',
+                    active ? 'text-accent' : 'text-muted hover:bg-white/[0.035] hover:text-slate-200',
+                  )}
                 >
-                  {t('common.playerDatabase')}
-                  <ChevronRight className="h-3 w-3" />
-                </Link>
-              </div>
-              <div className="grid gap-2 p-3 sm:grid-cols-2">
-                {squad.map((player) => (
-                  <Link
-                    key={player.id}
-                    to={`/players/${player.id}`}
-                    className="group flex items-center gap-3 rounded-xl border border-white/[0.05] bg-white/[0.02] p-3 transition hover:border-accent/20 hover:bg-white/[0.04]"
-                  >
-                    <PlayerAvatar player={player} size="md" />
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1.5">
-                        <span className="truncate text-[12px] font-semibold text-slate-200 group-hover:text-white">
-                          {player.name}
-                        </span>
-                        <span className="rounded bg-white/[0.06] px-1 text-[8px] font-bold text-muted">
-                          {t(`position.${player.position}`)}
-                        </span>
-                      </span>
-                      <span className="mt-0.5 block text-[9px] text-muted">
-                        #{player.number} · {t('matches.goals', { count: player.stats.goals })} · {player.stats.assists} {t('common.assists')}
-                      </span>
-                    </span>
-                    <span className="tabular shrink-0 font-display text-sm font-extrabold text-accent">
-                      {formatNumber(player.stats.rating, 1)}
-                    </span>
-                  </Link>
-                ))}
-                {squad.length === 0 && (
-                  <p className="col-span-2 px-3 py-8 text-center text-xs text-muted">
-                    {t('teamDetail.noPlayers')}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="card overflow-hidden">
-              <div className="flex items-center justify-between border-b border-white/[0.05] px-4 py-3.5">
-                <h2 className="flex items-center gap-2 font-display text-sm font-bold text-white">
-                  <CalendarDays className="h-4 w-4 text-accent" />
-                  {t('teamDetail.fixturesResults')}
-                </h2>
-                <Link
-                  to="/matches"
-                  className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.12em] text-muted transition hover:text-accent"
-                >
-                  {t('common.schedule')}
-                  <ChevronRight className="h-3 w-3" />
-                </Link>
-              </div>
-              <div className="space-y-0.5 p-2">
-                {teamMatches.map((match) => (
-                  <MatchRow key={match.id} match={match} showLeague />
-                ))}
-              </div>
-            </div>
+                  {active && <TabIndicator layoutId="team-detail-tab-pill" />}
+                  <Icon className="relative h-3.5 w-3.5 shrink-0" />
+                  <span className="relative truncate">{t(`teamDetail.tabs.${id}`)}</span>
+                </button>
+              )
+            })}
           </div>
 
-          <aside className="space-y-4">
-            {nextMatch && (
-              <div className="card relative overflow-hidden p-4">
-
-                <p className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.16em] text-accent">
-                  <CalendarDays className="h-3 w-3" />
-                  {t('teamDetail.nextMatch')}
-                </p>
-                <p className="mt-1.5 text-[10px] text-muted">
-                  {formatMatchDateLabel(nextMatch.dateLabel)} · {nextMatch.time} · {nextMatch.venue}
-                </p>
-                <div className="mt-3 flex items-center justify-between gap-3">
-                  <Link to={`/teams/${team.id}`} className="flex min-w-0 items-center gap-2">
-                    <TeamCrest team={team} size="sm" />
-                    <span className="truncate text-[12px] font-semibold text-slate-200">{team.shortName}</span>
-                  </Link>
-                  <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-muted">{t('common.vs')}</span>
-                  <Link
-                    to={`/teams/${nextOpponent.id}`}
-                    className="flex min-w-0 items-center gap-2"
-                  >
-                    <span className="truncate text-[12px] font-semibold text-slate-200">
-                      {nextOpponent.shortName}
-                    </span>
-                    <TeamCrest team={nextOpponent} size="sm" />
-                  </Link>
-                </div>
-                <Link
-                  to={`/matches/${nextMatch.id}`}
-                  className="mt-3 flex items-center justify-center gap-1.5 rounded-lg bg-accent py-2 text-[10px] font-bold uppercase tracking-[0.12em] text-ink transition hover:bg-accentStrong"
-                >
-                  {t('common.matchCentre')}
-                  <ArrowUpRight className="h-3 w-3" />
-                </Link>
-              </div>
-            )}
-
-            <div className="card p-4">
-              <SectionHeader icon={Shield} title={t('teamDetail.leaguePosition')} className="mb-2" />
-              <StandingTable
-                rows={(standings[team.leagueId] ?? []).slice(0, 6)}
-                compact
-                highlightTeamId={team.id}
-              />
-              <Link
-                to={`/leagues/${league.id}`}
-                className="mt-3 flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-[0.12em] text-muted transition hover:text-accent"
-              >
-                {t('common.fullTable')}
-                <ChevronRight className="h-3 w-3" />
-              </Link>
-            </div>
-
-            <div className="card p-4">
-              <SectionHeader icon={Award} title={t('teamDetail.recentForm')} className="mb-3" />
-              <div className="flex items-center justify-between">
-                <FormPills form={team.form} />
-                <span className="text-[10px] text-muted">
-                  {t('teamDetail.formSummary', { w: team.form.filter((result) => result === 'W').length, d: team.form.filter((result) => result === 'D').length, l: team.form.filter((result) => result === 'L').length })}
-                </span>
-              </div>
-              <div className="mt-3 h-[78px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={formData} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
-                    <XAxis dataKey="game" tick={{ fill: '#7c8d83', fontSize: 9 }} axisLine={false} tickLine={false} />
-                    <Tooltip
-                      contentStyle={chartTooltipStyle}
-                      cursor={{ fill: 'rgba(255,255,255,.03)' }}
-                    />
-                    <Bar dataKey="points" name={t('teamDetail.points')} radius={[3, 3, 0, 0]}>
-                      {formData.map((entry, index) => (
-                        <Cell
-                          key={index}
-                          fill={entry.result === 'W' ? '#3ddc84' : entry.result === 'D' ? '#fbbf24' : '#fb7185'}
-                          fillOpacity={0.85}
-                        />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-
-            <div className="card p-4">
-              <SectionHeader icon={Building2} title={t('teamDetail.profile')} className="mb-2" />
-              <dl className="space-y-2 text-[11px]">
-                {[
-                  { label: t('teamDetail.stadium'), value: team.stadium },
-                  { label: t('teamDetail.city'), value: team.city },
-                  { label: t('teamDetail.founded'), value: team.founded },
-                  { label: t('teamDetail.headCoach'), value: team.coach },
-                  { label: t('teamDetail.league'), value: league.name },
-                ].map((item) => (
-                  <div key={item.label} className="flex items-center justify-between gap-3">
-                    <dt className="shrink-0 text-muted">{item.label}</dt>
-                    <dd className="truncate text-right font-semibold text-slate-200">{item.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-
-            {topPlayer && (
-              <div className="card relative overflow-hidden p-4">
-
-                <p className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.16em] text-muted">
-                  <Goal className="h-3 w-3 text-accent" />
-                  {t('teamDetail.playerToWatch')}
-                </p>
-                <div className="mt-3 flex items-center gap-3">
-                  <PlayerAvatar player={topPlayer} size="lg" />
-                  <div className="min-w-0 flex-1">
-                    <Link
-                      to={`/players/${topPlayer.id}`}
-                      className="truncate font-display text-sm font-bold text-white transition hover:text-accent"
-                    >
-                      {topPlayer.name}
-                    </Link>
-                    <p className="mt-0.5 text-[10px] text-muted">
-                      {t('matches.goals', { count: topPlayer.stats.goals })} · {topPlayer.stats.assists} {t('common.assists')}
-                    </p>
-                  </div>
-                  <RatingRing rating={topPlayer.stats.rating} size={46} />
-                </div>
-              </div>
-            )}
-          </aside>
+          <AnimatePresence mode="wait" initial={false}>
+            <TabPanel
+              key={`${team.id}-${activeTab}`}
+              id={`team-tabpanel-${activeTab}`}
+              role="tabpanel"
+              aria-labelledby={`team-tab-${activeTab}`}
+              className="min-w-0"
+            >
+              {activeTab === 'standings' && (
+                <TeamStandingsTab
+                  team={team}
+                  league={league}
+                  standing={standing}
+                  rows={standings[team.leagueId] ?? []}
+                />
+              )}
+              {activeTab === 'statistics' && (
+                squadLoading ? (
+                  <DataLoading compact />
+                ) : squadError ? (
+                  <DataError compact onRetry={retrySquad} />
+                ) : analytics ? (
+                  <TeamStatisticsPanel analytics={analytics} />
+                ) : null
+              )}
+              {activeTab === 'players' && (
+                squadLoading ? (
+                  <DataLoading compact />
+                ) : squadError ? (
+                  <DataError compact onRetry={retrySquad} />
+                ) : analytics ? (
+                  <TeamSquadPanel analytics={analytics} />
+                ) : null
+              )}
+              {activeTab === 'details' && (
+                squadLoading ? (
+                  <DataLoading compact />
+                ) : squadError ? (
+                  <DataError compact onRetry={retrySquad} />
+                ) : (
+                  <TeamDetailsTab team={team} league={league} squad={squad} />
+                )
+              )}
+            </TabPanel>
+          </AnimatePresence>
         </div>
-      </FadeIn>
+
+        <TeamMatchesPanel key={team.id} team={team} matches={teamMatches} />
+      </div>
     </div>
   )
 }

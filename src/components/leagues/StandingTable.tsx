@@ -47,8 +47,9 @@ export function StandingTable({
               <motion.tr
                 key={row.teamId}
                 initial={reduce ? false : { opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.28, delay: reduce ? 0 : Math.min(index * 0.025, 0.35), ease: easeOut }}
+                whileInView={reduce ? undefined : { opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: '-24px' }}
+                transition={{ duration: 0.28, delay: reduce ? 0 : Math.min(index * 0.02, 0.18), ease: easeOut }}
                 className={cn(
                   'group transition-colors duration-200 hover:[&>td]:bg-white/[0.03]',
                   highlightTeamId === row.teamId && '[&>td]:bg-accent/[0.055]',

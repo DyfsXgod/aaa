@@ -1,6 +1,7 @@
 import { motion, useReducedMotion } from 'framer-motion'
-import { cn, formatNumber } from '../../lib/utils'
+import { cn } from '../../lib/utils'
 import { easeOut } from '../../lib/motion'
+import { AnimatedNumber } from './AnimatedNumber'
 
 export function RatingRing({
   rating,
@@ -37,10 +38,13 @@ export function RatingRing({
           style={{ filter: `drop-shadow(0 0 6px ${color}66)` }}
         />
       </svg>
-      <span className="absolute inset-0 grid place-items-center">
-        <span className="font-display font-extrabold tracking-tight text-white" style={{ fontSize: size * 0.29 }}>
-          {formatNumber(rating, 1)}
-        </span>
+      <span className="absolute inset-0 grid place-items-center" style={{ fontSize: size * 0.29 }}>
+        <AnimatedNumber
+          value={rating}
+          decimals={1}
+          duration={1}
+          className="tabular font-display font-extrabold tracking-tight text-white"
+        />
       </span>
     </span>
   )

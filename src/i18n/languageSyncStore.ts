@@ -1,6 +1,6 @@
 import { updateProfile } from '../api/me'
 import { refreshAccessTokenForUser } from '../api/tokenRefresh'
-import { supabase } from '../lib/supabase'
+import { getSupabaseSync } from '../lib/supabase'
 import { LanguageSyncController } from './languageSyncController'
 
 /**
@@ -13,6 +13,6 @@ export const languageSyncController = new LanguageSyncController({
     updateProfile: (update, accessToken, options) =>
       updateProfile(update, { accessToken, ...options }),
     refreshAccessToken: (expectedUserId) =>
-      refreshAccessTokenForUser(supabase, expectedUserId),
+      refreshAccessTokenForUser(getSupabaseSync(), expectedUserId),
   },
 })

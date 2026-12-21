@@ -1,4 +1,4 @@
-﻿import { queryOne, queryRows } from "../db/query";
+﻿import { queryOneReadOnly, queryRowsReadOnly } from "../db/query";
 import {
   mapMatchEventRow,
   mapMatchRow,
@@ -26,7 +26,7 @@ export async function listMatches(filters: { leagueId?: string; status?: string 
     where.push(`status = $${values.length}`);
   }
 
-  const rows = await queryRows<MatchRowDb>(
+  const rows = await queryRowsReadOnly<MatchRowDb>(
     `${MATCH_SELECT}
      ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
      ORDER BY kickoff_at ASC, id ASC`,
@@ -36,14 +36,14 @@ export async function listMatches(filters: { leagueId?: string; status?: string 
   if (rows.length === 0) return [];
 
   const ids = rows.map((r) => r.id);
-  const eventRows = await queryRows<MatchEventRowDb & { match_id: string }>(
+  const eventRows = await queryRowsReadOnly<MatchEventRowDb & { match_id: string }>(
     `SELECT match_id, id, minute, type, team_id, player_name, detail, sort_order
      FROM match_events
      WHERE match_id = ANY($1::text[])
      ORDER BY match_id ASC, minute ASC, sort_order ASC, id ASC`,
     [ids],
   );
-  const statsRows = await queryRows<MatchStatsRowDb>(
+  const statsRows = await queryRowsReadOnly<MatchStatsRowDb>(
     `SELECT match_id, possession_home, possession_away, shots_home, shots_away, shots_on_target_home, shots_on_target_away,
             corners_home, corners_away, fouls_home, fouls_away, offsides_home, offsides_away,
             yellow_cards_home, yellow_cards_away, red_cards_home, red_cards_away, xg_home, xg_away
@@ -73,17 +73,17 @@ export async function listMatches(filters: { leagueId?: string; status?: string 
 }
 
 export async function getMatchById(id: string): Promise<MatchDto | null> {
-  const row = await queryOne<MatchRowDb>(`${MATCH_SELECT} WHERE id = $1`, [id]);
+  const row = await queryOneReadOnly<MatchRowDb>(`${MATCH_SELECT} WHERE id = $1`, [id]);
   if (!row) return null;
 
-  const eventRows = await queryRows<MatchEventRowDb>(
+  const eventRows = await queryRowsReadOnly<MatchEventRowDb>(
     `SELECT id, minute, type, team_id, player_name, detail, sort_order
      FROM match_events
      WHERE match_id = $1
      ORDER BY minute ASC, sort_order ASC, id ASC`,
     [id],
   );
-  const statsRow = await queryOne<MatchStatsRowDb>(
+  const statsRow = await queryOneReadOnly<MatchStatsRowDb>(
     `SELECT match_id, possession_home, possession_away, shots_home, shots_away, shots_on_target_home, shots_on_target_away,
             corners_home, corners_away, fouls_home, fouls_away, offsides_home, offsides_away,
             yellow_cards_home, yellow_cards_away, red_cards_home, red_cards_away, xg_home, xg_away

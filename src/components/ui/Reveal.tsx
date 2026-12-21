@@ -1,14 +1,14 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import type { ReactNode } from 'react'
-import { easeOut, revealViewport } from '../../lib/motion'
+import { easeOut, motionDuration, revealViewport } from '../../lib/motion'
 import { cn } from '../../lib/utils'
 
 export function Reveal({
   children,
   className,
   delay = 0,
-  y = 18,
-  blur = 6,
+  y = 16,
+  blur = 0,
   scale = 1,
 }: {
   children: ReactNode
@@ -20,13 +20,24 @@ export function Reveal({
 }) {
   const reduce = useReducedMotion()
   if (reduce) return <div className={className}>{children}</div>
+  const withFilter = blur > 0
   return (
     <motion.div
       className={className}
-      initial={{ opacity: 0, y, scale, filter: `blur(${blur}px)` }}
-      whileInView={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+      initial={{
+        opacity: 0,
+        y,
+        scale,
+        ...(withFilter ? { filter: `blur(${blur}px)` } : {}),
+      }}
+      whileInView={{
+        opacity: 1,
+        y: 0,
+        scale: 1,
+        ...(withFilter ? { filter: 'blur(0px)' } : {}),
+      }}
       viewport={revealViewport}
-      transition={{ duration: 0.55, delay, ease: easeOut }}
+      transition={{ duration: motionDuration.reveal, delay, ease: easeOut }}
     >
       {children}
     </motion.div>
@@ -37,7 +48,7 @@ export function StaggerGroup({
   children,
   className,
   delay = 0,
-  stagger = 0.06,
+  stagger = 0.055,
 }: {
   children: ReactNode
   className?: string
@@ -70,10 +81,10 @@ export function StaggerItem({
   if (reduce) return <div className={className}>{children}</div>
   return (
     <motion.div
-      className={className}
+      className={cn('min-w-0', className)}
       variants={{
-        hidden: { opacity: 0, y: 16, scale: 0.985 },
-        show: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.42, ease: easeOut } },
+        hidden: { opacity: 0, y: 14, scale: 0.992 },
+        show: { opacity: 1, y: 0, scale: 1, transition: { duration: motionDuration.enter, ease: easeOut } },
       }}
     >
       {children}

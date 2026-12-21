@@ -1,5 +1,5 @@
 import i18n from '../i18n'
-import { supabase } from '../lib/supabase'
+import { getSupabaseSync } from '../lib/supabase'
 import { normalizeRemoteProfile, type RemoteProfile } from '../lib/profileData'
 import { getApiBaseUrl } from './client'
 
@@ -35,6 +35,7 @@ export interface ApiRequestOptions {
 export type UpdateProfileOptions = ApiRequestOptions
 
 async function accessToken(): Promise<string | null> {
+  const supabase = getSupabaseSync()
   if (!supabase) return null
   const { data } = await supabase.auth.getSession()
   return data.session?.access_token ?? null

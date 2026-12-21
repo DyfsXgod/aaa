@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import type { Player, Team } from '../../types'
 import { useFootballData } from '../../context/FootballDataContext'
 import { cn } from '../../lib/utils'
@@ -8,6 +9,8 @@ const sizes = {
   lg: 'h-14 w-14 rounded-2xl text-base',
   xl: 'h-20 w-20 rounded-[26px] text-2xl',
 }
+
+const sizePx = { sm: 32, md: 40, lg: 56, xl: 80 } as const
 
 export function PlayerAvatar({
   player,
@@ -22,11 +25,25 @@ export function PlayerAvatar({
 }) {
   const { getTeam } = useFootballData()
   const team = teamProp ?? getTeam(player.teamId)
+  const [imageFailed, setImageFailed] = useState(false)
+  const [loaded, setLoaded] = useState(false)
+  const imgRef = useRef<HTMLImageElement>(null)
+  const showPhoto = Boolean(player.photoUrl) && !imageFailed
   const initials = player.name
     .split(' ')
     .map((part) => part[0])
     .slice(0, 2)
     .join('')
+
+  useEffect(() => {
+    setImageFailed(false)
+    setLoaded(false)
+  }, [player.id, player.photoUrl])
+
+  useEffect(() => {
+    const image = imgRef.current
+    if (image?.complete && image.naturalWidth > 0) setLoaded(true)
+  }, [player.photoUrl, imageFailed])
 
   return (
     <span
@@ -42,7 +59,26 @@ export function PlayerAvatar({
         className="absolute inset-0 opacity-50"
         style={{ background: `radial-gradient(circle at 30% 10%, ${team.colors.accent}66, transparent 60%)` }}
       />
-      <span className="relative">{initials}</span>
+      {showPhoto ? (
+        <img
+          ref={imgRef}
+          src={player.photoUrl ?? undefined}
+          alt=""
+          width={sizePx[size]}
+          height={sizePx[size]}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          className={cn(
+            'absolute inset-0 h-full w-full object-cover transition-[opacity,transform] duration-500 ease-out',
+            loaded ? 'scale-100 opacity-100' : 'scale-[1.04] opacity-0',
+          )}
+          onLoad={() => setLoaded(true)}
+          onError={() => setImageFailed(true)}
+        />
+      ) : (
+        <span className="relative">{initials}</span>
+      )}
       <span className="absolute inset-x-1 top-0.5 h-px bg-white/30" />
     </span>
   )

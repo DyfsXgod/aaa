@@ -1,14 +1,7 @@
 import { cn } from '../../lib/utils'
 
 export function Skeleton({ className }: { className?: string }) {
-  return (
-    <div className={cn('relative overflow-hidden rounded-lg bg-white/[0.06]', className)}>
-      <span
-        aria-hidden="true"
-        className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/[0.07] to-transparent motion-safe:animate-[shimmer_1.6s_ease-in-out_infinite]"
-      />
-    </div>
-  )
+  return <div className={cn('skeleton', className)} aria-hidden="true" />
 }
 
 export function MatchRowSkeleton() {
@@ -32,29 +25,37 @@ export function MatchRowSkeleton() {
 
 export function CardSkeleton({ className }: { className?: string }) {
   return (
-    <div className={cn('card overflow-hidden p-4', className)}>
+    <div className={cn('card overflow-hidden p-4 sm:p-5', className)}>
       <div className="flex items-center justify-between gap-3">
         <Skeleton className="h-6 w-24 rounded-full" />
         <Skeleton className="h-6 w-16 rounded-full" />
       </div>
-      <div className="mt-5 space-y-3">
+      <div className="mt-6 space-y-4">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <Skeleton className="h-10 w-10 rounded-xl" />
-            <Skeleton className="h-4 w-24" />
+            <div className="space-y-2">
+              <Skeleton className="h-3.5 w-24" />
+              <Skeleton className="h-2 w-10" />
+            </div>
           </div>
           <Skeleton className="h-7 w-8" />
         </div>
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <Skeleton className="h-10 w-10 rounded-xl" />
-            <Skeleton className="h-4 w-24" />
+            <div className="space-y-2">
+              <Skeleton className="h-3.5 w-24" />
+              <Skeleton className="h-2 w-10" />
+            </div>
           </div>
           <Skeleton className="h-7 w-8" />
         </div>
       </div>
-      <Skeleton className="mt-5 h-3 w-full rounded-full" />
+      <div className="mt-6 flex items-center justify-between gap-3 border-t border-white/[0.05] pt-4">
+        <Skeleton className="h-2.5 w-24" />
+        <Skeleton className="h-2.5 w-16" />
+      </div>
     </div>
   )
 }
-

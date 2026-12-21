@@ -4,6 +4,14 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { closeDatabasePool, pool } from "../src/config/db";
 import { config } from "../src/config/env";
+import { CommitOutcomeUnknownError, isConnectionError } from "../src/db/transaction";
+import { isRetryableSeedError } from "./seedRetry";
+import {
+  buildMatchStatsRows,
+  buildPlayerSeasonStatsRow,
+  type SeedMatchStats,
+  type SeedPlayer,
+} from "./seedMappers";
 
 type FormResult = "W" | "D" | "L";
 type Position = "GK" | "DF" | "MF" | "FW";
@@ -42,32 +50,6 @@ interface Team {
   form: FormResult[];
 }
 
-interface PlayerStats {
-  apps: number;
-  goals: number;
-  assists: number;
-  rating: number;
-  minutes: number;
-  yellowCards: number;
-  redCards: number;
-  xG: number;
-}
-
-interface Player {
-  id: string;
-  name: string;
-  shortName: string;
-  teamId: string;
-  position: Position;
-  nationality: string;
-  countryCode: string;
-  age: number;
-  height: number;
-  foot: "Left" | "Right";
-  number: number;
-  stats: PlayerStats;
-}
-
 interface MatchEvent {
   id: string;
   minute: number;
@@ -75,18 +57,6 @@ interface MatchEvent {
   teamId: string;
   player: string;
   detail?: string;
-}
-
-interface MatchStats {
-  possession: [number, number];
-  shots: [number, number];
-  shotsOnTarget: [number, number];
-  corners: [number, number];
-  fouls: [number, number];
-  offsides: [number, number];
-  yellowCards: [number, number];
-  redCards: [number, number];
-  xG: [number, number];
 }
 
 interface Match {
@@ -100,11 +70,11 @@ interface Match {
   time: string;
   kickoff: string;
   venue: string;
-  homeScore: number;
-  awayScore: number;
+  homeScore: number | null;
+  awayScore: number | null;
   halftime?: [number, number];
   events: MatchEvent[];
-  stats: MatchStats;
+  stats: SeedMatchStats | null;
   featured?: boolean;
 }
 
@@ -126,7 +96,7 @@ type StandingsByLeague = Record<string, StandingRow[]>;
 interface SeedData {
   leagues: League[];
   teams: Team[];
-  players: Player[];
+  players: SeedPlayer[];
   matches: Match[];
   standings: StandingsByLeague;
 }
@@ -157,7 +127,6 @@ interface MatchEventSeedRow {
   sortOrder: number;
 }
 
-const RETRYABLE_NETWORK_ERROR_CODES = new Set(["ECONNRESET", "ETIMEDOUT", "EPIPE", "ECONNREFUSED"]);
 const MAX_SEED_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 2000;
 
@@ -169,11 +138,6 @@ function getErrorCode(error: unknown): string | undefined {
   if (!error || typeof error !== "object") return undefined;
   const code = (error as { code?: unknown }).code;
   return typeof code === "string" ? code : undefined;
-}
-
-function isRetryableNetworkError(error: unknown): boolean {
-  const code = getErrorCode(error);
-  return code !== undefined && RETRYABLE_NETWORK_ERROR_CODES.has(code);
 }
 
 function asArray<T>(value: unknown, name: string): T[] {
@@ -229,7 +193,7 @@ async function loadSeedData(): Promise<SeedData> {
 
   const leagues = asArray<League>(leaguesMod.leagues, "leagues");
   const teams = asArray<Team>(teamsMod.teams, "teams");
-  const players = asArray<Player>(playersMod.players, "players");
+  const players = asArray<SeedPlayer>(playersMod.players, "players");
   const matches = asArray<Match>(matchesMod.matches, "matches");
   const standings = asRecord<StandingsByLeague>(standingsMod.standings, "standings");
 
@@ -363,10 +327,14 @@ async function runSeedAttempt(data: SeedData, attempt: number, maxAttempts: numb
   const client = await pool.connect();
   let transactionStarted = false;
   let clientHadError = false;
+  let clientError: Error | undefined;
+  let commitAttempted = false;
+  let releaseError: Error | undefined;
   let sqlStatementsExecuted = 0;
 
   const onClientError = (error: Error): void => {
     clientHadError = true;
+    if (!clientError) clientError = error;
     console.error(`[db] Seed client connection error (attempt ${attempt}/${maxAttempts}): ${error.message}`);
   };
 
@@ -454,6 +422,7 @@ async function runSeedAttempt(data: SeedData, attempt: number, maxAttempts: numb
         "height_cm",
         "foot",
         "shirt_number",
+        "photo_url",
       ],
       conflictColumns: ["id"],
       rows: data.players,
@@ -467,32 +436,55 @@ async function runSeedAttempt(data: SeedData, attempt: number, maxAttempts: numb
         player.countryCode,
         player.age,
         player.height,
-        player.foot,
+        player.foot ?? null,
         player.number,
+        player.photoUrl ?? null,
       ],
     });
 
-    const playerSeasonStatsRows = data.players.map((player) => {
-      const season = getSeasonForTeam(player.teamId, teamsById, leaguesById);
-      return {
-        playerId: player.id,
-        season,
-        apps: player.stats.apps,
-        goals: player.stats.goals,
-        assists: player.stats.assists,
-        rating: player.stats.rating,
-        minutes: player.stats.minutes,
-        yellowCards: player.stats.yellowCards,
-        redCards: player.stats.redCards,
-        xg: player.stats.xG,
-      };
-    });
+    const playerSeasonStatsRows = data.players.map((player) =>
+      buildPlayerSeasonStatsRow(player, getSeasonForTeam(player.teamId, teamsById, leaguesById)),
+    );
 
     sqlStatementsExecuted += await upsertRowsInBatches({
       client,
       label: "Player season stats",
       table: "player_season_stats",
-      columns: ["player_id", "season", "apps", "goals", "assists", "rating", "minutes", "yellow_cards", "red_cards", "xg"],
+      columns: [
+        "player_id",
+        "season",
+        "apps",
+        "goals",
+        "assists",
+        "rating",
+        "minutes",
+        "yellow_cards",
+        "red_cards",
+        "xg",
+        "xa",
+        "shots",
+        "shots_on_target",
+        "key_passes",
+        "successful_dribbles",
+        "passes_total",
+        "passes_accurate",
+        "pass_accuracy",
+        "tackles",
+        "interceptions",
+        "blocks",
+        "duels_won",
+        "fouls_committed",
+        "fouls_drawn",
+        "offsides",
+        "penalties_won",
+        "penalties_scored",
+        "penalties_missed",
+        "stat_coverage",
+        "source",
+        "provider",
+        "verified_at",
+        "updated_at",
+      ],
       conflictColumns: ["player_id", "season"],
       rows: playerSeasonStatsRows,
       toValues: (row) => [
@@ -506,6 +498,29 @@ async function runSeedAttempt(data: SeedData, attempt: number, maxAttempts: numb
         row.yellowCards,
         row.redCards,
         row.xg,
+        row.xa,
+        row.shots,
+        row.shotsOnTarget,
+        row.keyPasses,
+        row.successfulDribbles,
+        row.passesTotal,
+        row.passesAccurate,
+        row.passAccuracy,
+        row.tackles,
+        row.interceptions,
+        row.blocks,
+        row.duelsWon,
+        row.foulsCommitted,
+        row.foulsDrawn,
+        row.offsides,
+        row.penaltiesWon,
+        row.penaltiesScored,
+        row.penaltiesMissed,
+        JSON.stringify(row.statCoverage),
+        row.source,
+        row.provider,
+        row.verifiedAt,
+        row.updatedAt,
       ],
     });
 
@@ -570,55 +585,60 @@ async function runSeedAttempt(data: SeedData, attempt: number, maxAttempts: numb
       ],
     });
 
-    sqlStatementsExecuted += await upsertRowsInBatches({
-      client,
-      label: "Match stats",
-      table: "match_stats",
-      columns: [
-        "match_id",
-        "possession_home",
-        "possession_away",
-        "shots_home",
-        "shots_away",
-        "shots_on_target_home",
-        "shots_on_target_away",
-        "corners_home",
-        "corners_away",
-        "fouls_home",
-        "fouls_away",
-        "offsides_home",
-        "offsides_away",
-        "yellow_cards_home",
-        "yellow_cards_away",
-        "red_cards_home",
-        "red_cards_away",
-        "xg_home",
-        "xg_away",
-      ],
-      conflictColumns: ["match_id"],
-      rows: data.matches,
-      toValues: (match) => [
-        match.id,
-        match.stats.possession[0],
-        match.stats.possession[1],
-        match.stats.shots[0],
-        match.stats.shots[1],
-        match.stats.shotsOnTarget[0],
-        match.stats.shotsOnTarget[1],
-        match.stats.corners[0],
-        match.stats.corners[1],
-        match.stats.fouls[0],
-        match.stats.fouls[1],
-        match.stats.offsides[0],
-        match.stats.offsides[1],
-        match.stats.yellowCards[0],
-        match.stats.yellowCards[1],
-        match.stats.redCards[0],
-        match.stats.redCards[1],
-        match.stats.xG[0],
-        match.stats.xG[1],
-      ],
-    });
+    const matchStatsRows = buildMatchStatsRows(data.matches);
+    if (matchStatsRows.length > 0) {
+      sqlStatementsExecuted += await upsertRowsInBatches({
+        client,
+        label: "Match stats",
+        table: "match_stats",
+        columns: [
+          "match_id",
+          "possession_home",
+          "possession_away",
+          "shots_home",
+          "shots_away",
+          "shots_on_target_home",
+          "shots_on_target_away",
+          "corners_home",
+          "corners_away",
+          "fouls_home",
+          "fouls_away",
+          "offsides_home",
+          "offsides_away",
+          "yellow_cards_home",
+          "yellow_cards_away",
+          "red_cards_home",
+          "red_cards_away",
+          "xg_home",
+          "xg_away",
+        ],
+        conflictColumns: ["match_id"],
+        rows: matchStatsRows,
+        toValues: (row) => [
+          row.matchId,
+          row.possessionHome,
+          row.possessionAway,
+          row.shotsHome,
+          row.shotsAway,
+          row.shotsOnTargetHome,
+          row.shotsOnTargetAway,
+          row.cornersHome,
+          row.cornersAway,
+          row.foulsHome,
+          row.foulsAway,
+          row.offsidesHome,
+          row.offsidesAway,
+          row.yellowCardsHome,
+          row.yellowCardsAway,
+          row.redCardsHome,
+          row.redCardsAway,
+          row.xgHome,
+          row.xgAway,
+        ],
+      });
+    } else {
+      console.log("[db] Match stats: no matches with statistics, skipped");
+    }
 
     // Two-pass upsert avoids UNIQUE(league_id, season, position) conflicts when positions change between runs.
     sqlStatementsExecuted += await upsertRowsInBatches({
@@ -694,8 +714,10 @@ async function runSeedAttempt(data: SeedData, attempt: number, maxAttempts: numb
     });
 
     console.log(`[db] Seed attempt ${attempt}/${maxAttempts}: COMMIT transaction`);
+    commitAttempted = true;
     await client.query("COMMIT");
     transactionStarted = false;
+    commitAttempted = false;
     sqlStatementsExecuted += 1;
 
     console.log(`[db] Seed attempt ${attempt}/${maxAttempts}: completed successfully (transaction committed).`);
@@ -706,9 +728,18 @@ async function runSeedAttempt(data: SeedData, attempt: number, maxAttempts: numb
     console.log(`[db] Player season stats processed: ${playerSeasonStatsRows.length}`);
     console.log(`[db] Matches processed: ${data.matches.length}`);
     console.log(`[db] Match events processed: ${matchEvents.length}`);
-    console.log(`[db] Match stats processed: ${data.matches.length}`);
+    console.log(`[db] Match statistics processed: ${matchStatsRows.length}`);
     console.log(`[db] Standings rows processed: ${standingsRows.length} (two-pass upsert)`);
   } catch (error) {
+    const errorObject = error instanceof Error ? error : new Error(String(error));
+
+    if (commitAttempted && (clientHadError || isConnectionError(errorObject))) {
+      // COMMIT may or may not have been confirmed by PostgreSQL. Do not issue
+      // ROLLBACK and never let the seed retry loop replay this transaction.
+      releaseError = clientError ?? errorObject;
+      throw new CommitOutcomeUnknownError(releaseError);
+    }
+
     if (transactionStarted && !clientHadError) {
       console.log(`[db] Seed attempt ${attempt}/${maxAttempts}: ROLLBACK transaction (after error)`);
       await client.query("ROLLBACK").catch((rollbackError: unknown) => {
@@ -718,11 +749,14 @@ async function runSeedAttempt(data: SeedData, attempt: number, maxAttempts: numb
     } else if (transactionStarted && clientHadError) {
       console.log(`[db] Seed attempt ${attempt}/${maxAttempts}: ROLLBACK skipped (connection is not usable).`);
     }
+    if (clientHadError || isConnectionError(errorObject)) {
+      releaseError = clientError ?? errorObject;
+    }
     throw error;
   } finally {
     client.removeListener("error", onClientError);
-    client.release(clientHadError);
-    console.log(`[db] Seed attempt ${attempt}/${maxAttempts}: database client released (discarded=${clientHadError}).`);
+    client.release(releaseError ?? clientHadError);
+    console.log(`[db] Seed attempt ${attempt}/${maxAttempts}: database client released (discarded=${Boolean(releaseError ?? clientHadError)}).`);
   }
 }
 
@@ -783,9 +817,17 @@ async function seed(): Promise<void> {
       console.log(`[db] Seed: finished successfully on attempt ${attempt}/${MAX_SEED_ATTEMPTS}.`);
       return;
     } catch (error) {
+      if (error instanceof CommitOutcomeUnknownError) {
+        console.error(
+          `[db] Seed attempt ${attempt}/${MAX_SEED_ATTEMPTS}: COMMIT outcome is unknown; automatic retry is disabled ` +
+            "to avoid replaying a transaction that may already be committed.",
+        );
+        throw error;
+      }
+
       const message = error instanceof Error ? error.message : String(error);
       const code = getErrorCode(error);
-      const retryable = isRetryableNetworkError(error);
+      const retryable = isRetryableSeedError(error);
       const hasNextAttempt = attempt < MAX_SEED_ATTEMPTS;
 
       if (retryable && hasNextAttempt) {

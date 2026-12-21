@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Team } from '../../types'
 import { getTeamLogoSources } from '../../data/images'
 import { cn } from '../../lib/utils'
@@ -11,6 +11,8 @@ const sizes = {
   xl: 'h-20 w-20 rounded-[24px] text-lg',
 }
 
+const sizePx = { xs: 24, sm: 32, md: 40, lg: 56, xl: 80 } as const
+
 interface TeamCrestProps {
   team: Team
   size?: keyof typeof sizes
@@ -21,11 +23,19 @@ interface TeamCrestProps {
 export function TeamCrest({ team, size = 'md', className, glow = false }: TeamCrestProps) {
   const sources = getTeamLogoSources(team.id, team.logoUrl)
   const [sourceIndex, setSourceIndex] = useState(0)
+  const [loaded, setLoaded] = useState(false)
+  const imgRef = useRef<HTMLImageElement>(null)
   const src = sources[sourceIndex]
 
   useEffect(() => {
     setSourceIndex(0)
+    setLoaded(false)
   }, [team.id, team.logoUrl])
+
+  useEffect(() => {
+    const image = imgRef.current
+    if (image?.complete && image.naturalWidth > 0) setLoaded(true)
+  }, [src])
 
   const style: CSSProperties = {
     background: `linear-gradient(145deg, ${team.colors.primary} 0%, ${team.colors.secondary} 85%)`,
@@ -50,13 +60,23 @@ export function TeamCrest({ team, size = 'md', className, glow = false }: TeamCr
       />
       {src ? (
         <img
+          ref={imgRef}
           src={src}
           alt=""
+          width={sizePx[size]}
+          height={sizePx[size]}
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
-          className="relative h-[78%] w-[78%] object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]"
-          onError={() => setSourceIndex((index) => index + 1)}
+          className={cn(
+            'relative h-[78%] w-[78%] object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)] transition-[opacity,transform] duration-500 ease-out',
+            loaded ? 'scale-100 opacity-100' : 'scale-90 opacity-0',
+          )}
+          onLoad={() => setLoaded(true)}
+          onError={() => {
+            setLoaded(false)
+            setSourceIndex((index) => index + 1)
+          }}
         />
       ) : (
         <span className="relative">{team.code}</span>

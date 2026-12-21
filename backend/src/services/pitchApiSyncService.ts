@@ -1,8 +1,16 @@
 import type { PoolClient } from "pg";
 import { pool } from "../config/db";
+import { queryRows, queryRowsReadOnly, type QueryExecutor } from "../db/query";
 import { withTransaction } from "../db/transaction";
 import { PitchApiClient } from "../providers/pitchApi/client";
 import type { PitchApiLeague, PitchApiMatch } from "../providers/pitchApi/types";
+import {
+  buildSyncBatches,
+  runSyncBatches,
+  type SyncBatchExecutor,
+  type SyncBatchVerification,
+} from "./syncBatchRunner";
+import { verifySyncTrackingSchema, type SyncRunStore } from "./syncRunService";
 
 type DbLeague = {
   id: string;
@@ -307,6 +315,50 @@ export async function ensureTeam(
   return id;
 }
 
+export interface PitchMatchWriteValues {
+  externalId: string;
+  leagueId: string;
+  homeTeamId: string;
+  awayTeamId: string;
+  status: ReturnType<typeof mapStatus>;
+  homeScore: number | null;
+  awayScore: number | null;
+  kickoffAt: string;
+  dateLabel: string;
+  timeLabel: string;
+  provider: typeof PROVIDER;
+}
+
+/**
+ * Single source of truth for the match fields written by writeMatch and
+ * compared by verifyPitchApiMatchesPersisted.
+ */
+export function buildPitchMatchWriteValues(
+  leagueId: string,
+  match: PitchApiMatch,
+  homeTeamId: string,
+  awayTeamId: string,
+): PitchMatchWriteValues {
+  const kickoff = new Date(match.time_utc || `${match.date}T00:00:00Z`);
+  if (Number.isNaN(kickoff.getTime())) {
+    throw new Error(`Invalid kickoff date for PitchAPI match ${match.id}`);
+  }
+
+  return {
+    externalId: match.id,
+    leagueId,
+    homeTeamId,
+    awayTeamId,
+    status: mapStatus(match.status),
+    homeScore: safeScore(match.score_home),
+    awayScore: safeScore(match.score_away),
+    kickoffAt: kickoff.toISOString(),
+    dateLabel: dateLabel(match.date),
+    timeLabel: timeLabel(kickoff),
+    provider: PROVIDER,
+  };
+}
+
 export async function writeMatch(
   db: PoolClient,
   leagueId: string,
@@ -314,24 +366,19 @@ export async function writeMatch(
   homeTeamId: string,
   awayTeamId: string,
 ): Promise<"inserted" | "updated"> {
-  const kickoff = new Date(match.time_utc || `${match.date}T00:00:00Z`);
-  if (Number.isNaN(kickoff.getTime())) {
-    throw new Error(`Invalid kickoff date for PitchAPI match ${match.id}`);
-  }
-
-  const status = mapStatus(match.status);
+  const expected = buildPitchMatchWriteValues(leagueId, match, homeTeamId, awayTeamId);
   const values = [
-    leagueId,
-    homeTeamId,
-    awayTeamId,
-    status,
-    dateLabel(match.date),
-    timeLabel(kickoff),
-    kickoff.toISOString(),
-    safeScore(match.score_home),
-    safeScore(match.score_away),
-    PROVIDER,
-    match.id,
+    expected.leagueId,
+    expected.homeTeamId,
+    expected.awayTeamId,
+    expected.status,
+    expected.dateLabel,
+    expected.timeLabel,
+    expected.kickoffAt,
+    expected.homeScore,
+    expected.awayScore,
+    expected.provider,
+    expected.externalId,
   ];
 
   const existing = await db.query<{ id: string }>(
@@ -366,11 +413,158 @@ export async function writeMatch(
   return "inserted";
 }
 
+interface PitchMatchVerificationRow {
+  external_id: string | null;
+  provider: string | null;
+  league_id: string | null;
+  home_team_id: string | null;
+  away_team_id: string | null;
+  status: string;
+  home_score: number | string | null;
+  away_score: number | string | null;
+  kickoff_at: Date | string;
+  date_label: string;
+  time_label: string;
+}
+
+interface PitchTeamVerificationRow {
+  id: string;
+  provider: string | null;
+  external_id: string | null;
+}
+
+function sameNullableNumber(actual: unknown, expected: number | null): boolean {
+  if (expected === null) return actual === null || actual === undefined;
+  return Number(actual) === expected;
+}
+
+function sameInstant(actual: unknown, expectedIso: string): boolean {
+  return new Date(actual as string | Date).getTime() === new Date(expectedIso).getTime();
+}
+
+function isCompatibleTeamLink(row: PitchTeamVerificationRow, providerTeamId: string): boolean {
+  if (row.provider && row.provider !== PROVIDER) return false;
+  if (row.external_id && row.external_id !== providerTeamId) return false;
+  return true;
+}
+
+/**
+ * Resolves the team id that ensureTeam would select, without creating,
+ * updating or locking any team. Uses single-attempt read queries so an unknown
+ * read outcome cannot be turned into a confirmed match state.
+ */
+async function resolvePitchTeamIdReadOnly(
+  leagueId: string,
+  team: PitchApiMatch["home_team"],
+  executor?: QueryExecutor,
+): Promise<string | null> {
+  const byExternal = await queryRows<PitchTeamVerificationRow>(
+    `SELECT id, provider, external_id
+     FROM teams
+     WHERE provider = $1 AND external_id = $2
+     LIMIT 1`,
+    [PROVIDER, team.id],
+    executor,
+  );
+  if (byExternal[0]) return byExternal[0].id;
+
+  const overrideTeamId = PITCHAPI_TEAM_OVERRIDES[team.id];
+  if (overrideTeamId) {
+    const override = await queryRows<PitchTeamVerificationRow>(
+      `SELECT id, provider, external_id
+       FROM teams
+       WHERE id = $1
+       LIMIT 1`,
+      [overrideTeamId],
+      executor,
+    );
+    const row = override[0];
+    if (!row || !isCompatibleTeamLink(row, team.id)) return null;
+    return row.id;
+  }
+
+  const byName = await queryRows<PitchTeamVerificationRow>(
+    `SELECT t.id, t.provider, t.external_id
+     FROM teams t
+     LEFT JOIN team_leagues tl
+       ON tl.team_id = t.id
+       AND tl.league_id = $1
+     WHERE lower(regexp_replace(t.name, '[^a-zA-Z0-9]+', '', 'g')) =
+           lower(regexp_replace($2, '[^a-zA-Z0-9]+', '', 'g'))
+     ORDER BY CASE
+       WHEN t.league_id = $1 OR tl.team_id IS NOT NULL THEN 0
+       ELSE 1
+     END
+     LIMIT 1`,
+    [leagueId, team.name],
+    executor,
+  );
+  const row = byName[0];
+  if (!row || !isCompatibleTeamLink(row, team.id)) return null;
+  return row.id;
+}
+
+export async function verifyPitchApiMatchesPersisted(
+  items: PitchApiMatch[],
+  leagueId: string,
+  executor?: QueryExecutor,
+): Promise<SyncBatchVerification> {
+  const externalIds = items.map((match) => String(match.id));
+  const rows = await queryRowsReadOnly<PitchMatchVerificationRow>(
+    `SELECT external_id, provider, league_id, home_team_id, away_team_id,
+            status, home_score, away_score, kickoff_at, date_label, time_label
+     FROM matches
+     WHERE provider = $1 AND external_id = ANY($2::text[])`,
+    [PROVIDER, externalIds],
+    executor,
+  );
+  const byExternalId = new Map(rows.map((row) => [String(row.external_id), row]));
+
+  for (const match of items) {
+    const row = byExternalId.get(String(match.id));
+    if (!row) return "not_persisted";
+
+    const homeTeamId = await resolvePitchTeamIdReadOnly(leagueId, match.home_team, executor);
+    if (!homeTeamId) return "not_persisted";
+    const awayTeamId = await resolvePitchTeamIdReadOnly(leagueId, match.away_team, executor);
+    if (!awayTeamId) return "not_persisted";
+
+    let expected: PitchMatchWriteValues;
+    try {
+      expected = buildPitchMatchWriteValues(leagueId, match, homeTeamId, awayTeamId);
+    } catch {
+      return "not_persisted";
+    }
+
+    const matches =
+      row.external_id !== null &&
+      String(row.external_id) === expected.externalId &&
+      row.provider === expected.provider &&
+      row.league_id === expected.leagueId &&
+      row.home_team_id === expected.homeTeamId &&
+      row.away_team_id === expected.awayTeamId &&
+      row.status === expected.status &&
+      sameNullableNumber(row.home_score, expected.homeScore) &&
+      sameNullableNumber(row.away_score, expected.awayScore) &&
+      sameInstant(row.kickoff_at, expected.kickoffAt) &&
+      row.date_label === expected.dateLabel &&
+      row.time_label === expected.timeLabel;
+    if (!matches) return "not_persisted";
+  }
+  return "persisted";
+}
+
 export interface PitchApiSyncOptions {
   season: string;
   apply: boolean;
   maxMatches?: number;
   selectedLeagues?: string[];
+  /** Number of matches written in one transaction (default 25, max 50). */
+  batchSize?: number;
+  resumeRunId?: string;
+  resume?: boolean;
+  syncTracking?: boolean;
+  runStore?: SyncRunStore;
 }
 
 export interface PitchApiSyncReport {
@@ -381,6 +575,9 @@ export interface PitchApiSyncReport {
   totalInserted: number;
   totalUpdated: number;
   warnings: string[];
+  runIds?: string[];
+  resumed?: boolean;
+  skippedBatches?: number;
 }
 
 export async function syncPitchApiData(
@@ -396,6 +593,15 @@ export async function syncPitchApiData(
     totalUpdated: 0,
     warnings: [],
   };
+
+  const batchSize = options.batchSize ?? 25;
+  if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 50) {
+    throw new Error("batchSize must be an integer between 1 and 50");
+  }
+  const syncTracking = options.syncTracking !== false;
+  if (options.apply && syncTracking) {
+    await verifySyncTrackingSchema();
+  }
 
   const catalog = await client.getLeagues();
   if (catalog.length === 0) {
@@ -480,6 +686,10 @@ const selected = leaguePlans.map((plan) => ({
       : plan.matches,
 }));
 
+if (options.apply && options.resumeRunId && selected.length > 1) {
+  throw new Error("resumeRunId requires selecting a single league for PitchAPI sync");
+}
+
 for (const plan of selected) {
   const counts = { inserted: 0, updated: 0 };
 
@@ -502,42 +712,108 @@ for (const plan of selected) {
     continue;
   }
 
-    await withTransaction(async (db) => {
-      const existingLeagueExternal = await db.query<{ id: string; provider: string | null }>(
-        `SELECT id, provider FROM leagues WHERE external_id = $1 AND provider = $2 LIMIT 1`,
-        [plan.catalogLeague.id, PROVIDER],
-      );
-      if (existingLeagueExternal.rows[0] && existingLeagueExternal.rows[0].id !== plan.targetId) {
-        throw new Error(`PitchAPI league ${plan.catalogLeague.id} is already linked to ${existingLeagueExternal.rows[0].id}`);
-      }
-      if (plan.dbLeague.provider && plan.dbLeague.provider !== PROVIDER) {
-        throw new Error(`League ${plan.targetId} is already linked to provider "${plan.dbLeague.provider}"`);
-      }
-      await db.query(
-        `UPDATE leagues SET provider=$1, external_id=$2, season=$3 WHERE id=$4`,
-        [PROVIDER, plan.catalogLeague.id, seasonForDb(options.season), plan.targetId],
-      );
+  // League metadata is an independent, idempotent step. Match batches below
+  // commit separately so a failure never leaves a whole league in one long
+  // Transaction Pooler transaction.
+  await withTransaction(async (db) => {
+    const existingLeagueExternal = await db.query<{ id: string; provider: string | null }>(
+      `SELECT id, provider FROM leagues WHERE external_id = $1 AND provider = $2 LIMIT 1`,
+      [plan.catalogLeague.id, PROVIDER],
+    );
+    if (existingLeagueExternal.rows[0] && existingLeagueExternal.rows[0].id !== plan.targetId) {
+      throw new Error(`PitchAPI league ${plan.catalogLeague.id} is already linked to ${existingLeagueExternal.rows[0].id}`);
+    }
+    if (plan.dbLeague.provider && plan.dbLeague.provider !== PROVIDER) {
+      throw new Error(`League ${plan.targetId} is already linked to provider "${plan.dbLeague.provider}"`);
+    }
+    await db.query(
+      `UPDATE leagues SET provider=$1, external_id=$2, season=$3 WHERE id=$4`,
+      [PROVIDER, plan.catalogLeague.id, seasonForDb(options.season), plan.targetId],
+    );
+  });
 
-      for (const match of plan.matches) {
-        const homeId = await ensureTeam(db, plan.targetId, match.home_team.id, match.home_team.name, match.home_team.image_url);
-        const awayId = await ensureTeam(db, plan.targetId, match.away_team.id, match.away_team.name, match.away_team.image_url);
+  const applyBatchResult = (result: unknown) => {
+    if (!result || typeof result !== "object") return;
+    const summary = result as { inserted?: unknown; updated?: unknown };
+    const inserted = Number(summary.inserted);
+    const updated = Number(summary.updated);
+    if (Number.isFinite(inserted) && inserted > 0) counts.inserted += inserted;
+    if (Number.isFinite(updated) && updated > 0) counts.updated += updated;
+  };
+
+  const executor: SyncBatchExecutor<PitchApiMatch> = {
+    execute: async (batch, db) => {
+      let inserted = 0;
+      let updated = 0;
+      for (const match of batch.items) {
+        const homeId = await ensureTeam(
+          db,
+          plan.targetId,
+          match.home_team.id,
+          match.home_team.name,
+          match.home_team.image_url,
+        );
+        const awayId = await ensureTeam(
+          db,
+          plan.targetId,
+          match.away_team.id,
+          match.away_team.name,
+          match.away_team.image_url,
+        );
         const outcome = await writeMatch(db, plan.targetId, match, homeId, awayId);
-        counts[outcome] += 1;
+        if (outcome === "inserted") inserted += 1;
+        else updated += 1;
       }
-    });
+      return { succeeded: batch.items.length, result: { inserted, updated } };
+    },
+    verify: async (batch) => verifyPitchApiMatchesPersisted(batch.items, plan.targetId),
+  };
 
-    report.leagues.push({
-      id: plan.targetId,
-      name: plan.dbLeague.name,
-      externalId: plan.catalogLeague.id,
-      matches: plan.matches.length,
-      inserted: counts.inserted,
-      updated: counts.updated,
+  const batches = buildSyncBatches({
+    items: plan.matches,
+    batchSize,
+    entityType: "matches",
+    entityId: (match) => String(match.id),
+    leagueId: plan.targetId,
+  });
+
+  if (syncTracking) {
+    const runResult = await runSyncBatches({
+      provider: PROVIDER,
+      syncType: "matches",
+      season: seasonForDb(options.season),
+      leagueId: plan.targetId,
+      batches,
+      executor,
+      store: options.runStore,
+      runId: options.resumeRunId,
+      resume: options.resume,
     });
-    report.totalMatches += plan.matches.length;
-    report.totalInserted += counts.inserted;
-    report.totalUpdated += counts.updated;
+    report.runIds = [...(report.runIds ?? []), runResult.run.id];
+    report.resumed = Boolean(options.resumeRunId || options.resume);
+    report.skippedBatches = (report.skippedBatches ?? 0) + runResult.skippedBatches;
+    for (const summary of runResult.summaries) {
+      applyBatchResult(summary.result);
+    }
+  } else {
+    for (const batch of batches) {
+      const outcome = await withTransaction(async (db) => executor.execute(batch, db));
+      applyBatchResult(outcome.result);
+    }
   }
 
-  return report;
+  report.leagues.push({
+    id: plan.targetId,
+    name: plan.dbLeague.name,
+    externalId: plan.catalogLeague.id,
+    matches: plan.matches.length,
+    inserted: counts.inserted,
+    updated: counts.updated,
+  });
+  report.totalMatches += plan.matches.length;
+  report.totalInserted += counts.inserted;
+  report.totalUpdated += counts.updated;
+}
+
+return report;
 }

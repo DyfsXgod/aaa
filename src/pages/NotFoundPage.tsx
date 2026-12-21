@@ -9,7 +9,7 @@ export function NotFoundPage() {
     <div className="flex min-h-[60vh] flex-col items-center justify-center py-12 text-center">
       <div className="relative">
 
-        <Logo compact />
+        <Logo compact imgClassName="h-14" />
       </div>
       <p className="mt-8 font-display text-[88px] font-extrabold leading-none tracking-tighter text-white/90 sm:text-[120px]">
         4<span className="text-accent">0</span>4

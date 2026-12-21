@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ArrowUpRight, CornerDownLeft, Search, Sparkles, X } from 'lucide-react'
 import { useFootballData } from '../../context/FootballDataContext'
-import { cn, formatMatchDateLabel, localizeCountry } from '../../lib/utils'
+import { useAllPlayers } from '../../lib/usePlayerData'
+import { cn, formatMatchDateLabel, localizeCountry, matchHasScore } from '../../lib/utils'
 import { TeamCrest } from '../ui/TeamCrest'
 import { PlayerAvatar } from '../ui/PlayerAvatar'
+import { easeOut, motionSpring } from '../../lib/motion'
 
 interface Result {
   key: string
@@ -18,12 +20,18 @@ interface Result {
   render: () => ReactElement
 }
 
-function useSearchResults(query: string) {
+function useSearchResults(query: string, open: boolean) {
   const { t } = useTranslation()
-  const { leagues, matches, players, teams, getLeague, getTeam } = useFootballData()
+  const { leagues, matches, teams, getLeague, getTeam } = useFootballData()
   const q = query.trim().toLowerCase()
+  const {
+    players,
+    loading: playersLoading,
+    error: playersError,
+    retry: retryPlayers,
+  } = useAllPlayers(open && q.length > 0)
 
-  return useMemo(() => {
+  const groups = useMemo(() => {
     const groups: { title: string; results: Result[] }[] = []
     if (!q) {
       groups.push({
@@ -36,7 +44,7 @@ function useSearchResults(query: string) {
             to: '/live',
             type: 'Match',
             render: () => (
-              <span className="grid h-8 w-8 place-items-center rounded-lg bg-accent/10 text-accent">
+              <span className="grid h-9 w-9 place-items-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
                 <Sparkles className="h-4 w-4" />
               </span>
             ),
@@ -48,7 +56,7 @@ function useSearchResults(query: string) {
             to: '/leagues/premier-league',
             type: 'League',
             render: () => (
-              <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#3d195b]/60 text-[10px] font-extrabold text-white">
+              <span className="grid h-9 w-9 place-items-center rounded-xl border border-white/10 bg-[#3d195b]/60 text-[10px] font-extrabold text-white">
                 PL
               </span>
             ),
@@ -60,7 +68,7 @@ function useSearchResults(query: string) {
             to: '/analytics',
             type: 'League',
             render: () => (
-              <span className="grid h-8 w-8 place-items-center rounded-lg bg-sky-400/10 text-sky-400">
+              <span className="grid h-9 w-9 place-items-center rounded-xl border border-cyan/20 bg-cyan/10 text-cyan">
                 <Sparkles className="h-4 w-4" />
               </span>
             ),
@@ -109,7 +117,7 @@ function useSearchResults(query: string) {
         type: 'League',
         render: () => (
           <span
-            className="grid h-8 w-8 place-items-center rounded-lg text-[9px] font-extrabold text-white"
+            className="grid h-9 w-9 place-items-center rounded-xl border border-white/10 text-[9px] font-extrabold text-white"
             style={{ background: `linear-gradient(145deg, ${league.color}, ${league.secondary})` }}
           >
             {league.code}
@@ -127,14 +135,17 @@ function useSearchResults(query: string) {
       .map<Result>((match) => {
         const home = getTeam(match.homeTeamId)
         const away = getTeam(match.awayTeamId)
+        const hasScore = matchHasScore(match)
         return {
           key: `match-${match.id}`,
-          label: `${home.shortName} ${match.homeScore} - ${match.awayScore} ${away.shortName}`,
-          sublabel: `${getLeague(match.leagueId).shortName} · ${match.status === 'live' ? `${t('status.live')} ${match.minute}'` : formatMatchDateLabel(match.dateLabel)}`,
+          label: hasScore
+            ? `${home.shortName} ${match.homeScore} - ${match.awayScore} ${away.shortName}`
+            : `${home.shortName} ${t('common.vs')} ${away.shortName}`,
+          sublabel: `${getLeague(match.leagueId).shortName} · ${match.status === 'live' ? `${t('status.live')} ${match.minute}'` : match.status === 'finished' ? `${t('status.fullTime')} · ${formatMatchDateLabel(match.dateLabel)}` : `${match.time} ${match.timezone ?? 'UTC'} · ${formatMatchDateLabel(match.dateLabel)}`}`,
           to: `/matches/${match.id}`,
           type: 'Match',
           render: () => (
-            <span className="flex h-8 w-8 items-center justify-center gap-0.5 rounded-lg border border-white/10 bg-white/[0.04]">
+            <span className="flex h-9 w-9 items-center justify-center gap-0.5 rounded-xl border border-white/10 bg-white/[0.04]">
               <TeamCrest team={home} size="xs" className="!h-4 !w-4 !rounded-[4px] !text-[5px]" />
               <TeamCrest team={away} size="xs" className="!h-4 !w-4 !rounded-[4px] !text-[5px]" />
             </span>
@@ -148,15 +159,23 @@ function useSearchResults(query: string) {
     if (matchResults.length) groups.push({ title: t('search.matches'), results: matchResults })
     return groups
   }, [q, leagues, matches, players, teams, getLeague, getTeam, t])
+
+  return {
+    groups,
+    playersLoading: open && q.length > 0 && playersLoading,
+    playersError: open && q.length > 0 && playersError,
+    retryPlayers,
+  }
 }
 
 export function SearchPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation()
+  const reduce = useReducedMotion()
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const navigate = useNavigate()
-  const groups = useSearchResults(query)
+  const { groups, playersLoading, playersError, retryPlayers } = useSearchResults(query, open)
   const flat = useMemo(() => groups.flatMap((group) => group.results), [groups])
 
   useEffect(() => {
@@ -210,36 +229,45 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.18 }}
+          transition={{ duration: reduce ? 0.01 : 0.18 }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('topbar.searchAria')}
         >
           <button
             type="button"
             aria-label={t('search.closeAria')}
             onClick={onClose}
-            className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/72 backdrop-blur-sm"
           />
           <motion.div
-            initial={{ opacity: 0, y: -10, scale: 0.98 }}
+            initial={reduce ? false : { opacity: 0, y: -10, scale: 0.982 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -8, scale: 0.985 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-white/[0.1] bg-panel shadow-[0_40px_120px_-30px_rgba(0,0,0,.95)]"
+            exit={reduce ? { opacity: 1 } : { opacity: 0, y: -8, scale: 0.986 }}
+            transition={{ duration: reduce ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="modal-surface relative w-full max-w-xl"
           >
-            <div className="flex items-center gap-3 border-b border-white/[0.07] px-4">
-              <Search className="h-4 w-4 shrink-0 text-accent" />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-accent/45 to-transparent"
+            />
+            <div className="group flex items-center gap-3 border-b border-white/[0.065] px-4 transition-[background-color,box-shadow] duration-200 focus-within:bg-white/[0.025] focus-within:shadow-[inset_0_-1px_0_rgba(0,255,102,0.4)] sm:px-5">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-cyan/20 bg-cyan/[0.07] text-cyan transition-all duration-200 group-focus-within:scale-105 group-focus-within:border-accent/35 group-focus-within:text-accent group-focus-within:shadow-[0_0_22px_-12px_rgba(0,255,102,0.8)]">
+                <Search className="h-4 w-4" />
+              </span>
               <input
                 ref={inputRef}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder={t('search.placeholder')}
-                className="h-14 w-full bg-transparent text-sm text-white outline-none placeholder:text-muted"
+                className="focus-ring-contained h-14 min-w-0 flex-1 bg-transparent py-4 text-sm text-white outline-none placeholder:text-muted/70"
                 aria-label={t('topbar.searchAria')}
               />
               <button
                 type="button"
                 onClick={onClose}
-                className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-white/5 hover:text-white"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-white/[0.06] hover:text-white"
                 aria-label={t('search.closeAria')}
               >
                 <X className="h-4 w-4" />
@@ -254,44 +282,82 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
                 </div>
               )}
 
-              {groups.map((group) => (
-                <div key={group.title} className="mb-1">
-                  <p className="px-3 pb-1 pt-2 text-[9px] font-bold uppercase tracking-[0.18em] text-muted">
-                    {group.title}
-                  </p>
-                  {group.results.map((result) => {
-                    runningIndex += 1
-                    const index = runningIndex
-                    return (
-                      <button
-                        key={result.key}
-                        type="button"
-                        onMouseEnter={() => setActive(index)}
-                        onClick={() => go(result.to)}
-                        className={cn(
-                          'flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors',
-                          active === index ? 'bg-white/[0.06]' : 'hover:bg-white/[0.035]',
-                        )}
-                      >
-                        {result.render()}
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[13px] font-semibold text-slate-200">
-                            {result.label}
+              <motion.div
+                key={query}
+                initial={reduce ? false : { opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.16, ease: easeOut }}
+              >
+                {groups.map((group) => (
+                  <div key={group.title} className="mb-1">
+                    <p className="px-3 pb-1 pt-2 text-[9px] font-bold uppercase tracking-[0.18em] text-muted/80">
+                      {group.title}
+                    </p>
+                    {group.results.map((result) => {
+                      runningIndex += 1
+                      const index = runningIndex
+                      const isActive = active === index
+                      return (
+                        <button
+                          key={result.key}
+                          type="button"
+                          onMouseEnter={() => setActive(index)}
+                          onClick={() => go(result.to)}
+                          className="relative flex w-full items-center gap-3 overflow-hidden rounded-xl border border-transparent px-3 py-2.5 text-left transition-colors duration-150"
+                        >
+                          {isActive && (
+                            <motion.span
+                              layoutId="search-active-result"
+                              aria-hidden="true"
+                              className="pointer-events-none absolute inset-0 rounded-xl border border-accent/15 bg-[linear-gradient(90deg,rgba(0,255,102,0.085),rgba(34,211,238,0.025))]"
+                              transition={reduce ? { duration: 0 } : motionSpring.indicator}
+                            />
+                          )}
+                          <span className="relative inline-flex shrink-0">{result.render()}</span>
+                          <span className="relative min-w-0 flex-1">
+                            <span className="block truncate text-[13px] font-semibold text-slate-100">
+                              {result.label}
+                            </span>
+                            <span className="block truncate text-[10px] text-muted">{result.sublabel}</span>
                           </span>
-                          <span className="block truncate text-[10px] text-muted">{result.sublabel}</span>
-                        </span>
-                        <span className="shrink-0 text-[9px] font-bold uppercase tracking-[0.12em] text-muted">
-                          {t(({ Team: 'teams.clubLabel', Player: 'players.player', League: 'common.league', Match: 'search.match' } as const)[result.type])}
-                        </span>
-                        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted" />
-                      </button>
-                    )
-                  })}
+                          <span className="relative hidden shrink-0 text-[9px] font-bold uppercase tracking-[0.12em] text-muted sm:block">
+                            {t(({ Team: 'teams.clubLabel', Player: 'players.player', League: 'common.league', Match: 'search.match' } as const)[result.type])}
+                          </span>
+                          <ArrowUpRight
+                            className={cn(
+                              'relative h-3.5 w-3.5 shrink-0 transition-transform duration-200',
+                              isActive ? 'translate-x-0.5 -translate-y-0.5 text-accent' : 'text-muted',
+                            )}
+                          />
+                        </button>
+                      )
+                    })}
+                  </div>
+                ))}
+              </motion.div>
+              {query.trim() && playersLoading && (
+                <p role="status" className="px-3 py-2 text-[10px] text-muted">
+                  {t('common.loading')}
+                </p>
+              )}
+              {query.trim() && playersError && (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-[10px] text-amber"
+                >
+                  <span>{t('errors.loadFailed')}</span>
+                  <button
+                    type="button"
+                    onClick={retryPlayers}
+                    className="rounded-lg border border-accent/25 bg-accent/10 px-2.5 py-1 text-[10px] font-bold text-accent transition hover:bg-accent/15"
+                  >
+                    {t('common.retry')}
+                  </button>
                 </div>
-              ))}
+              )}
             </div>
 
-            <div className="flex items-center justify-between border-t border-white/[0.07] px-4 py-2.5 text-[9px] font-medium uppercase tracking-[0.14em] text-muted">
+            <div className="flex items-center justify-between border-t border-white/[0.065] px-4 py-2.5 text-[9px] font-medium uppercase tracking-[0.14em] text-muted">
               <span className="flex items-center gap-1.5">
                 <CornerDownLeft className="h-3 w-3" /> {t('search.open')}
               </span>

@@ -5,8 +5,8 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import type { League, Match, Team } from '../../types'
 import { useFootballData } from '../../context/FootballDataContext'
-import { cn, formatNumber } from '../../lib/utils'
-import { progressForMatch } from '../../lib/utils'
+import { cn, formatNumber, matchHasScore, progressForMatch } from '../../lib/utils'
+import { hasValidMatchStats } from '../../lib/teamAnalytics'
 import { TeamCrest } from '../ui/TeamCrest'
 import { LeagueBadge } from '../ui/LeagueBadge'
 import { LivePill } from '../ui/LivePill'
@@ -33,25 +33,30 @@ export function LiveMatchCard({
   const progress = progressForMatch(match)
   const reduce = useReducedMotion()
   const isLive = match.status === 'live' || match.status === 'halftime'
+  const hasScore = matchHasScore(match)
+  const homeLeads = hasScore && match.homeScore > match.awayScore
+  const awayLeads = hasScore && match.awayScore > match.homeScore
+  const stats = hasValidMatchStats(match) ? match.stats : null
   const [flash, setFlash] = useState(false)
-  const prevScore = useRef(`${match.homeScore}-${match.awayScore}`)
+  const scoreKey = hasScore ? `${match.homeScore}-${match.awayScore}` : match.status
+  const prevScore = useRef(scoreKey)
   useEffect(() => {
-    const next = `${match.homeScore}-${match.awayScore}`
-    if (prevScore.current !== next) {
-      prevScore.current = next
-      setFlash(true)
-      const t = window.setTimeout(() => setFlash(false), 900)
-      return () => window.clearTimeout(t)
+    if (prevScore.current !== scoreKey) {
+      prevScore.current = scoreKey
+      if (hasScore) {
+        setFlash(true)
+        const t = window.setTimeout(() => setFlash(false), 900)
+        return () => window.clearTimeout(t)
+      }
     }
-  }, [match.homeScore, match.awayScore])
+  }, [hasScore, scoreKey])
 
   return (
     <Link
       to={`/matches/${match.id}`}
       className={cn(
-        'card card-hover group relative flex flex-col overflow-hidden p-4 transition-shadow duration-500',
-        featured && 'ring-1 ring-accent/15',
-        isLive && 'hover:shadow-[0_18px_44px_-28px_rgba(61,220,132,0.35)]',
+        'card card-hover card-spotlight group relative flex h-full flex-col overflow-hidden p-4 sm:p-5',
+        featured && 'ring-1 ring-accent/20',
         flash && !reduce && 'animate-[goal-flash_0.9s_ease-out]',
       )}
       aria-label={`${home.name} ${t('common.vs')} ${away.name} ${t('status.live')}`}
@@ -70,14 +75,14 @@ export function LiveMatchCard({
 
       <div className="relative mt-4 space-y-2">
         {[
-          { team: home, score: match.homeScore, leading: match.homeScore > match.awayScore },
-          { team: away, score: match.awayScore, leading: match.awayScore > match.homeScore },
+          { team: home, score: hasScore ? match.homeScore : '—', leading: homeLeads },
+          { team: away, score: hasScore ? match.awayScore : '—', leading: awayLeads },
         ].map(({ team, score, leading }) => (
           <div key={team.id} className="flex items-center justify-between gap-3">
             <span className="flex min-w-0 items-center gap-2.5">
               <TeamCrest team={team} size="md" className="transition-transform duration-300 group-hover:scale-[1.03]" />
               <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold text-slate-200 transition-colors duration-300 group-hover:text-white">
+                <span className="block truncate text-sm font-semibold text-slate-100 transition-colors duration-300 group-hover:text-white">
                   {team.shortName}
                 </span>
                 <span className="block text-[9px] font-semibold uppercase tracking-[0.14em] text-muted">
@@ -103,18 +108,33 @@ export function LiveMatchCard({
 
       <div className="relative mt-4 border-t border-white/[0.05] pt-3">
         <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
-          <span>
-            {match.stats.shots[0]} - {match.stats.shots[1]} {t('matchDetail.shots')}
-          </span>
-          <span className="flex items-center gap-1 text-accent opacity-0 transition duration-300 group-hover:opacity-100">
-            {t('common.matchCentre')}
-            <ArrowUpRight className="h-3 w-3 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-          </span>
-          <span>
-            {t('players.xg')} {formatNumber(match.stats.xG[0], 1)} - {formatNumber(match.stats.xG[1], 1)}
-          </span>
+          {stats ? (
+            <>
+              <span>
+                {stats.shots[0]} - {stats.shots[1]} {t('matchDetail.shots')}
+              </span>
+              <span className="hidden items-center gap-1 text-accent transition duration-300 sm:flex sm:opacity-0 sm:group-hover:opacity-100">
+                {t('common.matchCentre')}
+                <ArrowUpRight className="h-3 w-3 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+              </span>
+              <span>
+                {t('players.xg')} {formatNumber(stats.xG[0], 1)} - {formatNumber(stats.xG[1], 1)}
+              </span>
+            </>
+          ) : (
+            <>
+              <span>
+                {match.time} {match.timezone ?? 'UTC'}
+              </span>
+              <span className="hidden items-center gap-1 text-accent transition duration-300 sm:flex sm:opacity-0 sm:group-hover:opacity-100">
+                {t('common.matchCentre')}
+                <ArrowUpRight className="h-3 w-3 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+              </span>
+              <span>{t('matchDetail.statsUnavailableShort')}</span>
+            </>
+          )}
         </div>
-        <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/[0.06]">
+        <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/[0.055]">
           <motion.span
             className="block h-full rounded-full bg-gradient-to-r from-accentDim via-accent to-accentStrong"
             initial={reduce ? false : { width: 0 }}

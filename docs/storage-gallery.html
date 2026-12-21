@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>FOOTLY · Storage Gallery</title>
+<style>
+  :root {
+    --bg: #070b10;
+    --panel: #0d141c;
+    --panel-2: #111b26;
+    --line: rgba(255,255,255,.08);
+    --text: #e8eef6;
+    --muted: #8b9bb0;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --blue: #60a5fa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(1200px 600px at 20% -10%, #10202e 0%, var(--bg) 55%);
+    color: var(--text);
+    font: 15px/1.5 "Inter", "Segoe UI", system-ui, sans-serif;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 42px 24px 80px; }
+  header { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-end; justify-content: space-between; margin-bottom: 26px; }
+  .eyebrow { color: var(--green); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; font-size: 11px; }
+  h1 { margin: 6px 0 6px; font-size: 34px; line-height: 1.1; letter-spacing: -.02em; }
+  .sub { color: var(--muted); margin: 0; max-width: 720px; }
+  .sub code { color: var(--blue); }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; min-width: 120px; }
+  .stat b { display: block; font-size: 22px; line-height: 1.2; }
+  .stat span { color: var(--muted); font-size: 12px; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; margin: 0 0 28px; color: var(--muted); font-size: 13px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+  .league { margin: 30px 0 8px; }
+  .league-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+  .league-head h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .1em; margin: 0; color: #cfe0f2; }
+  .count { background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; font-size: 12px; color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 14px; }
+  .card {
+    background: linear-gradient(180deg, var(--panel) 0%, #0a1118 100%);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 14px;
+    display: flex; flex-direction: column; gap: 12px;
+    min-height: 232px;
+  }
+  .crest {
+    height: 104px; border-radius: 14px;
+    background: radial-gradient(circle at 30% 10%, rgba(96,165,250,.22), transparent 60%), #0b131c;
+    border: 1px solid var(--line);
+    display: grid; place-items: center; overflow: hidden;
+  }
+  .crest img { width: 74%; height: 74%; object-fit: contain; filter: drop-shadow(0 4px 10px rgba(0,0,0,.45)); }
+  .crest img.missing { display: none; }
+  .meta h3 { margin: 0; font-size: 14px; letter-spacing: -.01em; }
+  .id { margin: 1px 0 0; color: var(--muted); font-size: 12px; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+  .path { margin: 3px 0 8px; color: #5f7288; font-size: 10.5px; word-break: break-all; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+  .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .badge.storage { color: #86efac; border-color: rgba(34,197,94,.35); background: rgba(34,197,94,.08); }
+  .badge.fallback { color: #fcd34d; border-color: rgba(245,158,11,.35); background: rgba(245,158,11,.08); }
+  .badge.fail { color: #fca5a5; border-color: rgba(239,68,68,.35); background: rgba(239,68,68,.08); }
+  .note {
+    margin-top: 40px; background: var(--panel); border: 1px solid var(--line);
+    border-left: 3px solid var(--amber); border-radius: 14px; padding: 18px 20px;
+  }
+  .note h2 { margin: 0 0 8px; font-size: 15px; }
+  .note p { margin: 6px 0; color: var(--muted); }
+  .note strong { color: var(--text); }
+  footer { margin-top: 34px; color: #5f7288; font-size: 12px; display: flex; flex-wrap: wrap; gap: 10px 22px; }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="eyebrow">FOOTLY · Supabase Storage</div>
+      <h1>Галерея загруженных эмблем</h1>
+      <p class="sub">Bucket <code>footly-images</code> · папка <code>teams/</code>. Основной источник — Supabase Storage, резервный — исходный CDN.</p>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="stat-total">30</b><span>эмблем</span></div>
+      <div class="stat"><b id="stat-storage">—</b><span>из Storage</span></div>
+      <div class="stat"><b id="stat-fallback">—</b><span>из резерва</span></div>
+    </div>
+  </header>
+
+  <div class="legend">
+    <span><span class="dot" style="background:var(--green)"></span>загружено в Storage и совпадает</span>
+    <span><span class="dot" style="background:var(--amber)"></span>показан резервный CDN</span>
+    <span><span class="dot" style="background:var(--red)"></span>недоступно</span>
+  </div>
+
+  
+    <section class="league">
+      <div class="league-head">
+        <h2>Premier League · Англия</h2>
+        <span class="count">6</span>
+      </div>
+      <div class="grid">
+      <article class="card" data-team="arsenal">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/arsenal.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/arsenal.png"
+            data-fallback="https://crests.football-data.org/57.png"
+            alt="Arsenal"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>Arsenal</h3>
+          <p class="id">arsenal</p>
+          <p class="path">footly-images/teams/arsenal.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article>
+      <article class="card" data-team="chelsea">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/chelsea.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/chelsea.png"
+            data-fallback="https://crests.football-data.org/61.png"
+            alt="Chelsea"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>Chelsea</h3>
+          <p class="id">chelsea</p>
+          <p class="path">footly-images/teams/chelsea.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article>
+      <article class="card" data-team="liverpool">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/liverpool.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/liverpool.png"
+            data-fallback="https://crests.football-data.org/64.png"
+            alt="Liverpool"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>Liverpool</h3>
+          <p class="id">liverpool</p>
+          <p class="path">footly-images/teams/liverpool.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article>
+      <article class="card" data-team="man-city">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/man-city.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/man-city.png"
+            data-fallback="https://crests.football-data.org/65.png"
+            alt="Manchester City"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>Manchester City</h3>
+          <p class="id">man-city</p>
+          <p class="path">footly-images/teams/man-city.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article>
+      <article class="card" data-team="newcastle">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/newcastle.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/newcastle.png"
+            data-fallback="https://crests.football-data.org/67.png"
+            alt="Newcastle United"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>Newcastle United</h3>
+          <p class="id">newcastle</p>
+          <p class="path">footly-images/teams/newcastle.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article>
+      <article class="card" data-team="tottenham">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/tottenham.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/tottenham.png"
+            data-fallback="https://crests.football-data.org/73.png"
+            alt="Tottenham Hotspur"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>Tottenham Hotspur</h3>
+          <p class="id">tottenham</p>
+          <p class="path">footly-images/teams/tottenham.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article></div>
+    </section>
+    <section class="league">
+      <div class="league-head">
+        <h2>La Liga · Испания</h2>
+        <span class="count">6</span>
+      </div>
+      <div class="grid">
+      <article class="card" data-team="athletic">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/athletic.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/athletic.png"
+            data-fallback="https://crests.football-data.org/77.png"
+            alt="Athletic Club"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>Athletic Club</h3>
+          <p class="id">athletic</p>
+          <p class="path">footly-images/teams/athletic.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article>
+      <article class="card" data-team="atletico">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/atletico.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/atletico.png"
+            data-fallback="https://crests.football-data.org/78.png"
+            alt="Atlético Madrid"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>Atlético Madrid</h3>
+          <p class="id">atletico</p>
+          <p class="path">footly-images/teams/atletico.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article>
+      <article class="card" data-team="barcelona">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/barcelona.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/barcelona.png"
+            data-fallback="https://crests.football-data.org/81.png"
+            alt="Barcelona"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>Barcelona</h3>
+          <p class="id">barcelona</p>
+          <p class="path">footly-images/teams/barcelona.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article>
+      <article class="card" data-team="real-madrid">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/real-madrid.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/real-madrid.png"
+            data-fallback="https://crests.football-data.org/86.png"
+            alt="Real Madrid"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>Real Madrid</h3>
+          <p class="id">real-madrid</p>
+          <p class="path">footly-images/teams/real-madrid.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article>
+      <article class="card" data-team="real-sociedad">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/real-sociedad.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/real-sociedad.png"
+            data-fallback="https://crests.football-data.org/92.png"
+            alt="Real Sociedad"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>Real Sociedad</h3>
+          <p class="id">real-sociedad</p>
+          <p class="path">footly-images/teams/real-sociedad.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article>
+      <article class="card" data-team="sevilla">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/sevilla.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/sevilla.png"
+            data-fallback="https://crests.football-data.org/559.png"
+            alt="Sevilla"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>Sevilla</h3>
+          <p class="id">sevilla</p>
+          <p class="path">footly-images/teams/sevilla.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article></div>
+    </section>
+    <section class="league">
+      <div class="league-head">
+        <h2>Serie A · Италия</h2>
+        <span class="count">6</span>
+      </div>
+      <div class="grid">
+      <article class="card" data-team="ac-milan">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/ac-milan.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/ac-milan.png"
+            data-fallback="https://crests.football-data.org/98.png"
+            alt="AC Milan"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>AC Milan</h3>
+          <p class="id">ac-milan</p>
+          <p class="path">footly-images/teams/ac-milan.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article>
+      <article class="card" data-team="roma">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/roma.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/roma.png"
+            data-fallback="https://crests.football-data.org/100.png"
+            alt="AS Roma"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>AS Roma</h3>
+          <p class="id">roma</p>
+          <p class="path">footly-images/teams/roma.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article>
+      <article class="card" data-team="inter">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/inter.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/inter.png"
+            data-fallback="https://crests.football-data.org/108.png"
+            alt="Inter Milan"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>Inter Milan</h3>
+          <p class="id">inter</p>
+          <p class="path">footly-images/teams/inter.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article>
+      <article class="card" data-team="juventus">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/juventus.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/juventus.png"
+            data-fallback="https://crests.football-data.org/109.png"
+            alt="Juventus"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>Juventus</h3>
+          <p class="id">juventus</p>
+          <p class="path">footly-images/teams/juventus.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article>
+      <article class="card" data-team="lazio">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/lazio.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/lazio.png"
+            data-fallback="https://crests.football-data.org/110.png"
+            alt="Lazio"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>Lazio</h3>
+          <p class="id">lazio</p>
+          <p class="path">footly-images/teams/lazio.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article>
+      <article class="card" data-team="napoli">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/napoli.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/napoli.png"
+            data-fallback="https://crests.football-data.org/113.png"
+            alt="Napoli"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>Napoli</h3>
+          <p class="id">napoli</p>
+          <p class="path">footly-images/teams/napoli.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article></div>
+    </section>
+    <section class="league">
+      <div class="league-head">
+        <h2>Bundesliga · Германия</h2>
+        <span class="count">6</span>
+      </div>
+      <div class="grid">
+      <article class="card" data-team="leverkusen">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/leverkusen.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/leverkusen.png"
+            data-fallback="https://crests.football-data.org/3.png"
+            alt="Bayer Leverkusen"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>Bayer Leverkusen</h3>
+          <p class="id">leverkusen</p>
+          <p class="path">footly-images/teams/leverkusen.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article>
+      <article class="card" data-team="bayern">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/bayern.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/bayern.png"
+            data-fallback="https://crests.football-data.org/5.png"
+            alt="Bayern Munich"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>Bayern Munich</h3>
+          <p class="id">bayern</p>
+          <p class="path">footly-images/teams/bayern.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article>
+      <article class="card" data-team="dortmund">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/dortmund.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/dortmund.png"
+            data-fallback="https://crests.football-data.org/4.png"
+            alt="Borussia Dortmund"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>Borussia Dortmund</h3>
+          <p class="id">dortmund</p>
+          <p class="path">footly-images/teams/dortmund.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article>
+      <article class="card" data-team="eintracht">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/eintracht.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/eintracht.png"
+            data-fallback="https://crests.football-data.org/19.png"
+            alt="Eintracht Frankfurt"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>Eintracht Frankfurt</h3>
+          <p class="id">eintracht</p>
+          <p class="path">footly-images/teams/eintracht.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article>
+      <article class="card" data-team="rb-leipzig">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/rb-leipzig.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/rb-leipzig.png"
+            data-fallback="https://crests.football-data.org/721.png"
+            alt="RB Leipzig"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>RB Leipzig</h3>
+          <p class="id">rb-leipzig</p>
+          <p class="path">footly-images/teams/rb-leipzig.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article>
+      <article class="card" data-team="stuttgart">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/stuttgart.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/stuttgart.png"
+            data-fallback="https://crests.football-data.org/10.png"
+            alt="VfB Stuttgart"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>VfB Stuttgart</h3>
+          <p class="id">stuttgart</p>
+          <p class="path">footly-images/teams/stuttgart.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article></div>
+    </section>
+    <section class="league">
+      <div class="league-head">
+        <h2>Ligue 1 · Франция</h2>
+        <span class="count">6</span>
+      </div>
+      <div class="grid">
+      <article class="card" data-team="monaco">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/monaco.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/monaco.png"
+            data-fallback="https://crests.football-data.org/548.png"
+            alt="AS Monaco"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>AS Monaco</h3>
+          <p class="id">monaco</p>
+          <p class="path">footly-images/teams/monaco.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article>
+      <article class="card" data-team="lille">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/lille.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/lille.png"
+            data-fallback="https://crests.football-data.org/521.png"
+            alt="Lille OSC"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>Lille OSC</h3>
+          <p class="id">lille</p>
+          <p class="path">footly-images/teams/lille.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article>
+      <article class="card" data-team="nice">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/nice.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/nice.png"
+            data-fallback="https://crests.football-data.org/522.png"
+            alt="OGC Nice"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>OGC Nice</h3>
+          <p class="id">nice</p>
+          <p class="path">footly-images/teams/nice.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article>
+      <article class="card" data-team="lyon">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/lyon.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/lyon.png"
+            data-fallback="https://crests.football-data.org/523.png"
+            alt="Olympique Lyonnais"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>Olympique Lyonnais</h3>
+          <p class="id">lyon</p>
+          <p class="path">footly-images/teams/lyon.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article>
+      <article class="card" data-team="marseille">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/marseille.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/marseille.png"
+            data-fallback="https://crests.football-data.org/516.png"
+            alt="Olympique Marseille"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>Olympique Marseille</h3>
+          <p class="id">marseille</p>
+          <p class="path">footly-images/teams/marseille.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article>
+      <article class="card" data-team="psg">
+        <div class="crest">
+          <img
+            src="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/psg.png"
+            data-storage="https://tuyljmtlvqubtdwhgkaj.supabase.co/storage/v1/object/public/footly-images/teams/psg.png"
+            data-fallback="https://crests.football-data.org/524.png"
+            alt="Paris Saint-Germain"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer" />
+        </div>
+        <div class="meta">
+          <h3>Paris Saint-Germain</h3>
+          <p class="id">psg</p>
+          <p class="path">footly-images/teams/psg.png</p>
+          <span class="badge" data-badge>проверка…</span>
+        </div>
+      </article></div>
+    </section>
+
+  <section class="note">
+    <h2>Фотографии игроков пока не загружены</h2>
+    <p><strong>58 фото</strong> намеренно не переносились в Storage: текущий набор — матчевые, тренировочные и мероприятийные кадры, а не официальные портреты сезона 2025/26 на белом или нейтральном фоне.</p>
+    <p>В приложении они продолжают работать как временный fallback с внешнего CDN. После подбора корректных портретов они будут загружены в <code>footly-images/players/&lt;player.id&gt;.&lt;ext&gt;</code> и добавлены на эту страницу.</p>
+  </section>
+
+  <footer>
+    <span>Объектов в галерее: 30</span>
+    <span>Манифест: <code>backend/scripts/team-crest-manifest.json</code></span>
+    <a href="https://supabase.com/dashboard/project/tuyljmtlvqubtdwhgkaj/storage/buckets/footly-images" target="_blank" rel="noreferrer">Открыть bucket в Supabase Dashboard →</a>
+  </footer>
+</div>
+
+<script>
+  var stats = { total: 0, storage: 0, fallback: 0, fail: 0 };
+  function setBadge(card, kind, text) {
+    var badge = card.querySelector('[data-badge]');
+    if (!badge) return;
+    badge.className = 'badge ' + kind;
+    badge.textContent = text;
+  }
+  function mark(kind) {
+    stats[kind]++;
+    var el = document.getElementById('stat-' + kind);
+    if (el) el.textContent = String(stats[kind]);
+  }
+  document.querySelectorAll('.card').forEach(function (card) {
+    stats.total++;
+    var img = card.querySelector('img');
+    img.addEventListener('load', function () {
+      if (img.dataset.source === 'storage') { setBadge(card, 'storage', 'Storage ✓'); mark('storage'); }
+      else { setBadge(card, 'fallback', 'резервный CDN'); mark('fallback'); }
+    });
+    img.addEventListener('error', function () {
+      if (img.dataset.source !== 'fallback' && img.dataset.fallback) {
+        img.dataset.source = 'fallback';
+        img.src = img.dataset.fallback;
+        return;
+      }
+      img.classList.add('missing');
+      setBadge(card, 'fail', 'недоступно');
+      mark('fail');
+    });
+    img.dataset.source = 'storage';
+  });
+  document.getElementById('stat-total').textContent = String(stats.total);
+</script>
+</body>
+</html>

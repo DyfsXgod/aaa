@@ -1,4 +1,4 @@
-import type { FormResult, Match, Player, PlayerAttributes, Position } from '../types'
+import type { FormResult, Match, Player, PlayerAttributes, PlayerStats, Position } from '../types'
 import i18n from '../i18n'
 
 export function cn(...classes: Array<string | false | null | undefined>) {
@@ -86,6 +86,15 @@ export function clamp(value: number, min = 0, max = 100) {
   return Math.min(max, Math.max(min, value))
 }
 
+export function hasPlayerStat(player: Player, key: keyof PlayerStats): boolean {
+  if (player.statCoverage && player.statCoverage[key] === false) return false
+  return Number.isFinite(player.stats[key])
+}
+
+export function playerStatValue(player: Player, key: keyof PlayerStats): number | null {
+  return hasPlayerStat(player, key) ? player.stats[key] : null
+}
+
 export function getPlayerAttributes(player: Player): PlayerAttributes {
   const base: Record<Position, PlayerAttributes> = {
     GK: { pace: 52, shooting: 28, passing: 68, dribbling: 44, defending: 82, physical: 78 },
@@ -122,6 +131,15 @@ export function formatDate(value: string | Date, options: Intl.DateTimeFormatOpt
   return new Intl.DateTimeFormat(i18n.language, { ...options, timeZone: 'UTC' }).format(date)
 }
 
+export function matchHasScore(match: Match): match is Match & { homeScore: number; awayScore: number } {
+  return (
+    match.homeScore !== null &&
+    match.awayScore !== null &&
+    Number.isFinite(match.homeScore) &&
+    Number.isFinite(match.awayScore)
+  )
+}
+
 export function formatMatchDateLabel(label: string) {
   if (label === 'Today') return i18n.t('common.today')
   if (label === 'Tomorrow') return i18n.t('common.tomorrow')
@@ -130,8 +148,15 @@ export function formatMatchDateLabel(label: string) {
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
   const month = months.indexOf(parsed[2])
   if (month < 0) return label
+  // Date labels omit the year (e.g. "Mon 04 Jan" in a 2026/27 season).
+  // Pick the year closest to today so January dates resolve to 2027 in December.
+  const now = new Date()
+  const currentMonth = now.getUTCMonth()
+  let year = now.getUTCFullYear()
+  if (currentMonth - month > 6) year += 1
+  else if (month - currentMonth > 6) year -= 1
   return new Intl.DateTimeFormat(i18n.language, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
-    .format(new Date(Date.UTC(2026, month, Number(parsed[1]))))
+    .format(new Date(Date.UTC(year, month, Number(parsed[1]))))
 }
 
 const regionCodes: Record<string, string> = {

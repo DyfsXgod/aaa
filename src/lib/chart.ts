@@ -1,8 +1,8 @@
 import type { CSSProperties } from 'react'
 
 export const chartColors = {
-  accent: '#3ddc84',
-  accentSoft: 'rgba(61,220,132,0.16)',
+  accent: '#00FF66',
+  accentSoft: 'rgba(0,255,102,0.16)',
   blue: '#60a5fa',
   amber: '#fbbf24',
   rose: '#fb7185',
@@ -21,7 +21,7 @@ export const chartTooltipStyle: CSSProperties = {
 }
 
 export const chartTooltipLabelStyle: CSSProperties = {
-  color: '#8A93A3',
+  color: '#94A3B8',
   fontSize: 10,
   textTransform: 'uppercase',
   letterSpacing: '0.12em',
@@ -34,7 +34,7 @@ export const chartTooltipItemStyle: CSSProperties = {
 }
 
 export const axisTickStyle = {
-  fill: '#8A93A3',
+  fill: '#94A3B8',
   fontSize: 11,
 }
 

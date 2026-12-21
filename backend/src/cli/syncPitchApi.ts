@@ -2,6 +2,7 @@ import { config } from "../config/env";
 import { closeDatabasePool } from "../config/db";
 import { PitchApiClient } from "../providers/pitchApi/client";
 import { syncPitchApiData } from "../services/pitchApiSyncService";
+import { getSyncRunCheckpoint, listSyncRuns } from "../services/syncRunService";
 
 function readArg(name: string): string | undefined {
   const prefix = `--${name}=`;
@@ -26,6 +27,10 @@ Options:
   --season=YYYY/YYYY      Season to import (default: 2026/2027)
   --leagues=id,id         Optional FOOTLY league IDs
   --max-matches=N         Limit matches per league (testing only)
+  --batch-size=25         Matches per transaction (1-50)
+  --resume                Resume the latest incomplete run per league
+  --run-id=<id>           Resume a specific sync run (single league only)
+  --list-runs             List recent sync runs and checkpoints (read-only)
   --apply                 Write changes to the database
   --help                  Show this help
 
@@ -38,6 +43,23 @@ async function main(): Promise<void> {
     printHelp();
     return;
   }
+  if (hasFlag("list-runs")) {
+    if (!config.databaseUrl) throw new Error("DATABASE_URL is missing from backend/.env");
+    const limitRaw = readArg("limit");
+    const limit = limitRaw ? Number.parseInt(limitRaw, 10) : 20;
+    if (!Number.isInteger(limit) || limit <= 0) {
+      throw new Error("--limit must be a positive integer");
+    }
+    const runs = await listSyncRuns({ provider: "pitchapi", limit });
+    const withCheckpoints = await Promise.all(
+      runs.map(async (run) => ({
+        ...run,
+        checkpoint: await getSyncRunCheckpoint(run.id),
+      })),
+    );
+    console.log(JSON.stringify({ provider: "pitchapi", runs: withCheckpoints }, null, 2));
+    return;
+  }
   if (!config.pitchApi.key) throw new Error("PITCH_API_KEY is missing from backend/.env");
   if (!config.databaseUrl) throw new Error("DATABASE_URL is missing from backend/.env");
 
@@ -48,6 +70,11 @@ async function main(): Promise<void> {
   if (maxMatchesRaw && (!Number.isInteger(maxMatches) || (maxMatches ?? 0) <= 0)) {
     throw new Error("--max-matches must be a positive integer");
   }
+  const batchSizeRaw = readArg("batch-size");
+  const batchSize = batchSizeRaw ? Number.parseInt(batchSizeRaw, 10) : 25;
+  if (batchSizeRaw && (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 50)) {
+    throw new Error("--batch-size must be an integer between 1 and 50");
+  }
 
   const client = new PitchApiClient(config.pitchApi.key);
   const report = await syncPitchApiData(client, {
@@ -55,6 +82,9 @@ async function main(): Promise<void> {
     apply: hasFlag("apply"),
     selectedLeagues: leagues,
     maxMatches,
+    batchSize,
+    resume: hasFlag("resume"),
+    resumeRunId: readArg("run-id"),
   });
 
   console.log(`\nPitchAPI sync: ${report.mode}`);

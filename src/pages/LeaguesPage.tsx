@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowUpRight, ChevronRight, Goal, Layers, Star, Trophy } from 'lucide-react'
-import { playersInLeague } from '../data'
+import { easeOut } from '../lib/motion'
+import { leaguePlayerCounts, leagueTopScorers } from '../data/playerHighlights'
 import { useFootballData } from '../context/FootballDataContext'
 import { cn, localizeCountry, localizeLeagueDescription } from '../lib/utils'
 import { PageHeader } from '../components/ui/PageHeader'
@@ -17,9 +19,10 @@ export function LeaguesPage() {
   const { t } = useTranslation()
   const { leagues, matches, standings, teams } = useFootballData()
   const [selected, setSelected] = useState(leagues[0].id)
+  const reduce = useReducedMotion()
   const league = leagues.find((item) => item.id === selected) ?? leagues[0]
   const rows = standings[league.id] ?? []
-  const scorers = [...playersInLeague(league.id)].sort((a, b) => b.stats.goals - a.stats.goals).slice(0, 6)
+  const scorers = leagueTopScorers[league.id] ?? []
 
   return (
     <div className="space-y-8">
@@ -39,7 +42,7 @@ export function LeaguesPage() {
             { label: t('common.competitions'), value: leagues.length },
             { label: t('common.clubs'), value: teams.length },
             { label: t('leagues.fixtures'), value: matches.length },
-            { label: t('common.players'), value: [...new Set(playersInLeague(league.id).map((p) => p.id))].length },
+            { label: t('common.players'), value: leaguePlayerCounts[league.id] ?? 0 },
           ].map((item) => (
             <span key={item.label}>
               <span className="tabular mr-1.5 font-display text-sm font-extrabold text-white">{item.value}</span>
@@ -72,7 +75,13 @@ export function LeaguesPage() {
           />
         </div>
 
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,0.65fr)]">
+        <motion.div
+          key={selected}
+          initial={reduce ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.24, ease: easeOut }}
+          className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,0.65fr)]"
+        >
           <div className="card overflow-hidden">
             <div className="relative overflow-hidden border-b border-white/[0.06] px-4 py-4">
               <div className="relative flex flex-wrap items-center justify-between gap-3">
@@ -104,7 +113,7 @@ export function LeaguesPage() {
               <div className="mt-3 flex items-center justify-between border-t border-white/[0.05] px-2 pt-3 text-[10px] text-muted">
                 <span>{t('leagues.topFour')}</span>
                 <Link
-                  to={`/leagues/${league.id}`}
+                  to={`/leagues/${league.id}?tab=standings`}
                   className="flex items-center gap-1 font-semibold text-slate-300 transition hover:text-accent"
                 >
                   {t('leagues.fullStandings')}
@@ -135,7 +144,7 @@ export function LeaguesPage() {
               <p className="mt-1.5 text-[11px] leading-relaxed text-slate-400">{localizeLeagueDescription(league.id, league.description)}</p>
             </div>
           </div>
-        </div>
+        </motion.div>
       </FadeIn>
 
       <FadeIn delay={0.12}>
@@ -145,8 +154,8 @@ export function LeaguesPage() {
               key={item.id}
               to={`/leagues/${item.id}`}
               className={cn(
-                'card card-hover group flex items-center gap-3 p-4',
-                item.id === selected && 'border-accent/20',
+                'card card-hover card-spotlight group flex items-center gap-3 p-4',
+                item.id === selected && 'card-active',
               )}
             >
               <span

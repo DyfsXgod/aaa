@@ -8,8 +8,13 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import type { Session, User } from '@supabase/supabase-js'
-import { isAuthConfigured, supabase } from '../lib/supabase'
+import type { Session, SupabaseClient, User } from '@supabase/supabase-js'
+import {
+  getSupabaseSync,
+  isAuthConfigured,
+  loadSupabase,
+  shouldEagerLoadAuth,
+} from '../lib/supabase'
 import { fetchProfile, updateProfile } from '../api/me'
 import { languageSyncController } from '../i18n/languageSyncStore'
 import { hasNewerSession, signOutWithFallback, type SignOutOutcome } from './signOut'
@@ -81,7 +86,7 @@ function createSignUpCoordinator(): SignUpCoordinator {
 }
 
 async function syncUsernameMetadataWithClient(
-  client: typeof supabase,
+  client: SupabaseClient | null,
   expectedUserId: string,
   username: string | null,
 ): Promise<MetadataUpdateOutcome> {
@@ -101,7 +106,7 @@ async function syncUsernameMetadataWithClient(
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [session, setSession] = useState<Session | null>(null)
-  const [loading, setLoading] = useState(isAuthConfigured)
+  const [loading, setLoading] = useState(() => isAuthConfigured && shouldEagerLoadAuth())
   const [recovery, setRecovery] = useState(false)
   const sessionRef = useRef<Session | null>(null)
   const userRef = useRef<User | null>(null)
@@ -121,6 +126,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [pendingSignUpVerified, setPendingSignUpVerified] = useState(false)
   const [pendingCheckVersion, setPendingCheckVersion] = useState(0)
   const verificationRequestRef = useRef(0)
+  const mountedRef = useRef(true)
+  const attachedClientRef = useRef<SupabaseClient | null>(null)
+  const cleanupAuthRef = useRef<(() => void) | null>(null)
 
   const applyPendingCoordinatorState = useCallback(
     (activeUserId: string | null) => {
@@ -174,50 +182,90 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [applyPendingCoordinatorState],
   )
 
+  const attachClient = useCallback(
+    (client: SupabaseClient | null) => {
+      if (!client || attachedClientRef.current === client) return
+      attachedClientRef.current = client
+      cleanupAuthRef.current?.()
+      let active = true
+      let authEventVersion = 0
+
+      // Subscribe before reading the session so auth events (INITIAL_SESSION,
+      // SIGNED_IN, PASSWORD_RECOVERY, SIGNED_OUT, ...) are never missed and the
+      // initial getSession() result cannot overwrite a newer event.
+      const { data: subscription } = client.auth.onAuthStateChange((event, nextSession) => {
+        if (!active || !mountedRef.current) return
+        authEventVersion += 1
+        if (event === 'SIGNED_IN') signInVersionRef.current += 1
+        applySession(nextSession)
+        if (event === 'PASSWORD_RECOVERY') setRecovery(true)
+        if (event === 'SIGNED_OUT') setRecovery(false)
+        setLoading(false)
+      })
+      cleanupAuthRef.current = () => {
+        active = false
+        subscription.subscription.unsubscribe()
+      }
+
+      void (async () => {
+        try {
+          const { data, error } = await client.auth.getSession()
+          if (!active || !mountedRef.current || authEventVersion !== 0) return
+          if (!error) {
+            applySession(data.session)
+          }
+          // On a session lookup error keep current state and pending storage
+          // untouched; auth events or the next check can recover.
+        } catch {
+          // Transient lookup failure is not a sign-out and must not clear pending.
+        } finally {
+          if (active && mountedRef.current && authEventVersion === 0) setLoading(false)
+        }
+      })()
+    },
+    [applySession],
+  )
+
+  const ensureAuthClient = useCallback(async (): Promise<SupabaseClient | null> => {
+    if (!isAuthConfigured) return null
+    try {
+      const client = await loadSupabase()
+      if (client) attachClient(client)
+      return client
+    } catch {
+      return null
+    }
+  }, [attachClient])
+
   useEffect(() => {
-    if (!supabase) {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      cleanupAuthRef.current?.()
+      cleanupAuthRef.current = null
+      attachedClientRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!isAuthConfigured) {
       setLoading(false)
       return
     }
-
-    let active = true
-    let authEventVersion = 0
-    const eventVersionAtStart = authEventVersion
-
-    // Subscribe before reading the session so auth events (INITIAL_SESSION,
-    // SIGNED_IN, PASSWORD_RECOVERY, SIGNED_OUT, ...) are never missed and the
-    // initial getSession() result cannot overwrite a newer event.
-    const { data: subscription } = supabase.auth.onAuthStateChange((event, nextSession) => {
-      if (!active) return
-      authEventVersion += 1
-      if (event === 'SIGNED_IN') signInVersionRef.current += 1
-      applySession(nextSession)
-      if (event === 'PASSWORD_RECOVERY') setRecovery(true)
-      if (event === 'SIGNED_OUT') setRecovery(false)
+    if (!shouldEagerLoadAuth()) {
       setLoading(false)
+      return
+    }
+    let active = true
+    setLoading(true)
+    void ensureAuthClient().then((client) => {
+      if (!active) return
+      if (!client) setLoading(false)
     })
-
-    void (async () => {
-      try {
-        const { data, error } = await supabase.auth.getSession()
-        if (!active || authEventVersion !== eventVersionAtStart) return
-        if (!error) {
-          applySession(data.session)
-        }
-        // On a session lookup error keep current state and pending storage
-        // untouched; auth events or the next check can recover.
-      } catch {
-        // Transient lookup failure is not a sign-out and must not clear pending.
-      } finally {
-        if (active && authEventVersion === eventVersionAtStart) setLoading(false)
-      }
-    })()
-
     return () => {
       active = false
-      subscription.subscription.unsubscribe()
     }
-  }, [applySession])
+  }, [ensureAuthClient])
 
   // Re-sync pending signup state across tabs (including close/new-tab localStorage
   // writes, completion in another tab, logout and A -> B switches).
@@ -260,7 +308,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // the live user/session refs, and metadata writes additionally verify the
   // actual Supabase session inside updateUsernameMetadata.
   useEffect(() => {
-    if (loading || !supabase) return
+    const authClient = getSupabaseSync()
+    if (loading || !authClient) return
     const coordinator = signUpCoordinatorRef.current
     const pending = coordinator?.pendingSignUp ?? null
     if (!pending) {
@@ -301,7 +350,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       userRef.current?.id === expectedUserId &&
       sessionRef.current?.user?.id === expectedUserId
 
-    const authClient = supabase
     const authForMetadata = {
       getSession: () => authClient.auth.getSession(),
       updateUser: (input: { data: { username?: string | null; username_pending?: boolean } }) =>
@@ -349,14 +397,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   ])
 
   const signUp = useCallback(async (email: string, password: string, username: string): Promise<AuthResult> => {
-    if (!supabase) return { ok: false, message: 'auth.configuredOff' }
+    const authClient = await ensureAuthClient()
+    if (!authClient) return { ok: false, message: 'auth.configuredOff' }
     verificationRequestRef.current += 1
     const result = await signUpCoordinatorRef.current!.signUp({
       email,
       password,
       username,
       redirectTo: `${window.location.origin}/login`,
-      auth: supabase.auth,
+      auth: authClient.auth,
       profiles: {
         fetchProfile: (options) => fetchProfile(options),
         updateProfile: (payload, options) => updateProfile(payload, options),
@@ -377,14 +426,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setPendingSignUpVerified(false)
     if (pending) setPendingCheckVersion((version) => version + 1)
     return result
-  }, [applySession])
+  }, [applySession, ensureAuthClient])
 
   const completePendingSignUp = useCallback(async (username: string): Promise<AuthResult> => {
-    if (!supabase) return { ok: false, message: 'auth.configuredOff' }
+    const authClient = await ensureAuthClient()
+    if (!authClient) return { ok: false, message: 'auth.configuredOff' }
     verificationRequestRef.current += 1
     const result = await signUpCoordinatorRef.current!.completePendingSignUp({
       username,
-      auth: supabase.auth,
+      auth: authClient.auth,
       profiles: {
         fetchProfile: (options) => fetchProfile(options),
         updateProfile: (payload, options) => updateProfile(payload, options),
@@ -409,7 +459,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setPendingSignUpVerified(false)
     }
     return result
-  }, [applySession])
+  }, [applySession, ensureAuthClient])
 
   const retryPendingSignUpCheck = useCallback(() => {
     verificationRequestRef.current += 1
@@ -430,19 +480,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const syncUsernameMetadata = useCallback(
     async (username: string | null, expectedUserId: string): Promise<boolean> => {
+      const client = getSupabaseSync() ?? (await ensureAuthClient())
       const outcome = await syncUsernameMetadataWithClient(
-        supabase,
+        client,
         expectedUserId,
         username,
       )
       return outcome.ok
     },
-    [],
+    [ensureAuthClient],
   )
 
   const signIn = useCallback(async (email: string, password: string): Promise<AuthResult> => {
-    if (!supabase) return { ok: false, message: 'auth.configuredOff' }
-    const authClient = supabase
+    const authClient = await ensureAuthClient()
+    if (!authClient) return { ok: false, message: 'auth.configuredOff' }
     try {
       const { data, error } = await authClient.auth.signInWithPassword({ email, password })
       if (error) return resultFromError(error)
@@ -551,7 +602,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       return resultFromError(error)
     }
-  }, [])
+  }, [ensureAuthClient])
 
   const signOut = useCallback((expectedUserId?: string): Promise<SignOutOutcome> => {
     const existing = signOutPromiseRef.current
@@ -593,8 +644,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const run = (async (): Promise<SignOutOutcome> => {
       try {
+        const client = getSupabaseSync() ?? (await ensureAuthClient())
         const outcome = await signOutWithFallback(
-          supabase,
+          client,
           () => {
             if (preserveNewerSession()) return
             sessionRef.current = null
@@ -627,23 +679,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
     signOutPromiseRef.current = run
     return run
-  }, [])
+  }, [ensureAuthClient])
 
   const resetPassword = useCallback(async (email: string): Promise<AuthResult> => {
-    if (!supabase) return { ok: false, message: 'auth.configuredOff' }
+    const authClient = await ensureAuthClient()
+    if (!authClient) return { ok: false, message: 'auth.configuredOff' }
     const redirectTo = `${window.location.origin}/account/reset`
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo })
+      const { error } = await authClient.auth.resetPasswordForEmail(email, { redirectTo })
       if (error) return resultFromError(error)
       return { ok: true, message: 'auth.resetSent' }
     } catch (error) {
       return resultFromError(error)
     }
-  }, [])
+  }, [ensureAuthClient])
 
   const updatePassword = useCallback(async (password: string): Promise<AuthResult> => {
-    if (!supabase) return { ok: false, message: 'auth.configuredOff' }
-    const authClient = supabase
+    const authClient = await ensureAuthClient()
+    if (!authClient) return { ok: false, message: 'auth.configuredOff' }
     try {
       const { data: sessionData, error: sessionError } = await authClient.auth.getSession()
       if (sessionError) return resultFromError(sessionError)
@@ -673,14 +726,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       return resultFromError(error)
     }
-  }, [])
+  }, [ensureAuthClient])
 
   const resendVerificationEmail = useCallback(async (emailOverride?: string): Promise<AuthResult> => {
-    if (!supabase) return { ok: false, message: 'auth.configuredOff' }
+    const authClient = await ensureAuthClient()
+    if (!authClient) return { ok: false, message: 'auth.configuredOff' }
     const email = (emailOverride ?? userRef.current?.email ?? '').trim()
     if (!email) return { ok: false, message: 'auth.errors.resendFailed' }
     try {
-      const { error } = await supabase.auth.resend({
+      const { error } = await authClient.auth.resend({
         type: 'signup',
         email,
         options: { emailRedirectTo: `${window.location.origin}/login` },
@@ -706,7 +760,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             : mapped.message,
       }
     }
-  }, [])
+  }, [ensureAuthClient])
 
   const value = useMemo<AuthContextValue>(
     () => ({

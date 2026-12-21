@@ -32,7 +32,8 @@ import {
   checkPasswordStrength,
   validateUsernameInput,
 } from '../lib/authValidation'
-import { Logo } from '../components/ui/Logo'
+import { Logo, LogoMark } from '../components/ui/Logo'
+import { Spinner } from '../components/motion/Spinner'
 import { LanguageSwitcher } from '../components/layout/LanguageSwitcher'
 
 type AuthMode = 'signin' | 'signup' | 'reset'
@@ -194,8 +195,9 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
     return (
       <AuthFrame>
         <div className="flex flex-col items-center justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-accent" />
-          <p className="mt-4 text-sm text-muted">{t('common.loading')}</p>
+          <LogoMark className="h-16 motion-safe:animate-pulse" />
+          <Spinner className="mt-4 h-6 w-6" label={t('common.loading')} />
+          <p className="mt-3 text-sm text-muted">{t('common.loading')}</p>
         </div>
       </AuthFrame>
     )
@@ -724,7 +726,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
             <button
               type="submit"
               disabled={busy || (pendingRecovery && !canSubmitPendingRecovery)}
-              className="interactive-press flex w-full items-center justify-center gap-2 rounded-xl bg-accent py-3.5 text-sm font-bold text-ink shadow-[0_12px_32px_-16px_rgba(61,220,132,0.7)] transition hover:bg-accentStrong disabled:cursor-not-allowed disabled:opacity-60"
+              className="interactive-press flex w-full items-center justify-center gap-2 rounded-xl bg-accent py-3.5 text-sm font-bold text-ink shadow-[0_12px_32px_-16px_rgba(0,255,102,0.7)] transition hover:bg-accentStrong disabled:cursor-not-allowed disabled:opacity-60"
             >
               {busy && <Loader2 className="h-4 w-4 animate-spin" />}
               {submitLabel}
@@ -780,9 +782,11 @@ function AuthFrame({ children }: { children: React.ReactNode }) {
       </div>
 
       <div className="relative mx-auto grid min-h-screen w-full max-w-6xl items-center gap-10 px-4 py-6 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:px-8 lg:py-10">
-        <section className="hidden lg:flex lg:min-h-[calc(100vh-5rem)] lg:flex-col lg:justify-between">
-          <Logo />
-          <div className="max-w-lg py-10">
+        <section className="hidden lg:flex lg:min-h-[calc(100vh-5rem)] lg:flex-col">
+          <div className="flex min-h-12 w-full items-center justify-center">
+            <Logo size="lg" />
+          </div>
+          <div className="my-auto max-w-lg py-10">
             <motion.p
               initial={reduce ? false : { opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
@@ -823,15 +827,14 @@ function AuthFrame({ children }: { children: React.ReactNode }) {
               ))}
             </motion.ul>
           </div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted/60">
-            FOOTLY · {t('logo.tagline')}
-          </p>
         </section>
 
         <section className="mx-auto w-full max-w-md">
-          <div className="mb-4 flex items-center justify-between lg:hidden">
+          <div className="relative mb-4 flex items-center justify-center lg:hidden">
             <Logo compact />
-            <LanguageSwitcher />
+            <div className="absolute right-0 top-1/2 -translate-y-1/2">
+              <LanguageSwitcher />
+            </div>
           </div>
           <div className="card relative overflow-hidden p-6 shadow-[0_32px_100px_-40px_rgba(0,0,0,.95)] sm:p-8">
             <div className="absolute right-4 top-4 hidden lg:block">

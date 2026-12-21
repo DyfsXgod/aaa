@@ -1,11 +1,11 @@
-﻿import { queryOne, queryRows } from "../db/query";
+﻿import { queryOneReadOnly, queryRowsReadOnly } from "../db/query";
 import { mapStandingRow, StandingRowDb, StandingRowDto } from "./mappers";
 
 export async function listStandings(filters: { leagueId: string; season: string }): Promise<StandingRowDto[] | null> {
-  const league = await queryOne<{ id: string }>(`SELECT id FROM leagues WHERE id = $1`, [filters.leagueId]);
+  const league = await queryOneReadOnly<{ id: string }>(`SELECT id FROM leagues WHERE id = $1`, [filters.leagueId]);
   if (!league) return null;
 
-  const rows = await queryRows<StandingRowDb>(
+  const rows = await queryRowsReadOnly<StandingRowDb>(
     `SELECT team_id, position, played, won, drawn, lost, goals_for, goals_against, points, form
      FROM standings
      WHERE league_id = $1 AND season = $2

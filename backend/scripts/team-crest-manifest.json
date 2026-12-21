@@ -1,0 +1,309 @@
+{
+  "bucket": "footly-images",
+  "supabaseUrl": "https://tuyljmtlvqubtdwhgkaj.supabase.co",
+  "generatedAt": "2026-12-10T13:00:54.987Z",
+  "note": "Team crests only. Player photos are intentionally not uploaded yet.",
+  "source": "football-data.org public crest CDN",
+  "teams": [
+    {
+      "id": "ac-milan",
+      "name": "AC Milan",
+      "leagueId": "serie-a",
+      "path": "teams/ac-milan.png",
+      "sourceUrl": "https://crests.football-data.org/98.png",
+      "contentType": "image/png",
+      "bytes": 8050,
+      "sha256": "0501af298c54befd712505660fa70fdba8d29b29f66c4affce3f8bb0e6b0ecdf"
+    },
+    {
+      "id": "arsenal",
+      "name": "Arsenal",
+      "leagueId": "premier-league",
+      "path": "teams/arsenal.png",
+      "sourceUrl": "https://crests.football-data.org/57.png",
+      "contentType": "image/png",
+      "bytes": 10279,
+      "sha256": "36e761b46213d8fa6deb1ddd94add8b61060a74fab48ca77a1f28827ff37d209"
+    },
+    {
+      "id": "athletic",
+      "name": "Athletic Club",
+      "leagueId": "la-liga",
+      "path": "teams/athletic.png",
+      "sourceUrl": "https://crests.football-data.org/77.png",
+      "contentType": "image/png",
+      "bytes": 8696,
+      "sha256": "3d82fe14e9dab74af3a70b321b03cafdb0ad5f8158ddefaf0dcd98126af00c0d"
+    },
+    {
+      "id": "atletico",
+      "name": "Atlético Madrid",
+      "leagueId": "la-liga",
+      "path": "teams/atletico.png",
+      "sourceUrl": "https://crests.football-data.org/78.png",
+      "contentType": "image/png",
+      "bytes": 11310,
+      "sha256": "54da8c510b395b145f51de5b8006bf395bb886354c3f94ad61d947dbb4de8c4b"
+    },
+    {
+      "id": "barcelona",
+      "name": "Barcelona",
+      "leagueId": "la-liga",
+      "path": "teams/barcelona.png",
+      "sourceUrl": "https://crests.football-data.org/81.png",
+      "contentType": "image/png",
+      "bytes": 8316,
+      "sha256": "be1a01d5a769180e4c418c69d715b746180c3ce29eb55b0b294e510e3bbac760"
+    },
+    {
+      "id": "bayern",
+      "name": "Bayern Munich",
+      "leagueId": "bundesliga",
+      "path": "teams/bayern.png",
+      "sourceUrl": "https://crests.football-data.org/5.png",
+      "contentType": "image/png",
+      "bytes": 11466,
+      "sha256": "43d63f1fa95cd302176bf34f2e3fdc49f3e5a95859dd693811c566e7a53edd20"
+    },
+    {
+      "id": "chelsea",
+      "name": "Chelsea",
+      "leagueId": "premier-league",
+      "path": "teams/chelsea.png",
+      "sourceUrl": "https://crests.football-data.org/61.png",
+      "contentType": "image/png",
+      "bytes": 14278,
+      "sha256": "bb79d3ccd973afb7802d4d48fb9b58de8940e9ac2183b66df28d83b61c1bfc6a"
+    },
+    {
+      "id": "dortmund",
+      "name": "Borussia Dortmund",
+      "leagueId": "bundesliga",
+      "path": "teams/dortmund.png",
+      "sourceUrl": "https://crests.football-data.org/4.png",
+      "contentType": "image/png",
+      "bytes": 5833,
+      "sha256": "0a37e290998238721be128b625785a5f4143428782578c0495d0e465cc0ccb40"
+    },
+    {
+      "id": "eintracht",
+      "name": "Eintracht Frankfurt",
+      "leagueId": "bundesliga",
+      "path": "teams/eintracht.png",
+      "sourceUrl": "https://crests.football-data.org/19.png",
+      "contentType": "image/png",
+      "bytes": 8953,
+      "sha256": "acb4bb58ec7996bac241d21392254c4aa78a4ab8c827f3374ed5eae34b76f9bd"
+    },
+    {
+      "id": "inter",
+      "name": "Inter Milan",
+      "leagueId": "serie-a",
+      "path": "teams/inter.png",
+      "sourceUrl": "https://crests.football-data.org/108.png",
+      "contentType": "image/png",
+      "bytes": 12312,
+      "sha256": "9cedadc7ea48579487a1c1047e94ab1289b1a08b328a3617be20f93d56ec3c26"
+    },
+    {
+      "id": "juventus",
+      "name": "Juventus",
+      "leagueId": "serie-a",
+      "path": "teams/juventus.png",
+      "sourceUrl": "https://crests.football-data.org/109.png",
+      "contentType": "image/png",
+      "bytes": 1448,
+      "sha256": "4f6c758119fc3954ad5c9716f8df999389c02b79b3ad4a748e652b979e264140"
+    },
+    {
+      "id": "lazio",
+      "name": "Lazio",
+      "leagueId": "serie-a",
+      "path": "teams/lazio.png",
+      "sourceUrl": "https://crests.football-data.org/110.png",
+      "contentType": "image/png",
+      "bytes": 4175,
+      "sha256": "001681e2e89327028dc7238466a96d4115cf8949182b3301ca9af66c9e63bacf"
+    },
+    {
+      "id": "leverkusen",
+      "name": "Bayer Leverkusen",
+      "leagueId": "bundesliga",
+      "path": "teams/leverkusen.png",
+      "sourceUrl": "https://crests.football-data.org/3.png",
+      "contentType": "image/png",
+      "bytes": 14045,
+      "sha256": "75a724b7097622ed5d86465e77de58a652b5ee119b5fd740565a31f34b192109"
+    },
+    {
+      "id": "lille",
+      "name": "Lille OSC",
+      "leagueId": "ligue-1",
+      "path": "teams/lille.png",
+      "sourceUrl": "https://crests.football-data.org/521.png",
+      "contentType": "image/png",
+      "bytes": 10449,
+      "sha256": "2608698c4801cbc5f7bf1e4b97260bd966eb428e6ea2a956c3a736bc529ed6db"
+    },
+    {
+      "id": "liverpool",
+      "name": "Liverpool",
+      "leagueId": "premier-league",
+      "path": "teams/liverpool.png",
+      "sourceUrl": "https://crests.football-data.org/64.png",
+      "contentType": "image/png",
+      "bytes": 15035,
+      "sha256": "e98ce271542dfc14ecaee2b5b6b228841a8ca19751f537eacec2fe66820fbcce"
+    },
+    {
+      "id": "lyon",
+      "name": "Olympique Lyonnais",
+      "leagueId": "ligue-1",
+      "path": "teams/lyon.png",
+      "sourceUrl": "https://crests.football-data.org/523.png",
+      "contentType": "image/png",
+      "bytes": 6766,
+      "sha256": "59dc3b56730e2ab7736c65435f15a2bccb0519fb8756e0f0fdc2eb8e9b192c08"
+    },
+    {
+      "id": "man-city",
+      "name": "Manchester City",
+      "leagueId": "premier-league",
+      "path": "teams/man-city.png",
+      "sourceUrl": "https://crests.football-data.org/65.png",
+      "contentType": "image/png",
+      "bytes": 14815,
+      "sha256": "d3602d5a8ecc240c6685d935a502fe56167d127ee53810e3ff618d2bba9db432"
+    },
+    {
+      "id": "marseille",
+      "name": "Olympique Marseille",
+      "leagueId": "ligue-1",
+      "path": "teams/marseille.png",
+      "sourceUrl": "https://crests.football-data.org/516.png",
+      "contentType": "image/png",
+      "bytes": 39032,
+      "sha256": "6b71dd61b9ea985d6798099583a4b1a7ef08b3ad61f978010781e04e101aae60"
+    },
+    {
+      "id": "monaco",
+      "name": "AS Monaco",
+      "leagueId": "ligue-1",
+      "path": "teams/monaco.png",
+      "sourceUrl": "https://crests.football-data.org/548.png",
+      "contentType": "image/png",
+      "bytes": 7784,
+      "sha256": "fd9cca2ca2448eb8fe57c38e19b37e74b8648d4c45a1b0e496bb60ac5b035c2d"
+    },
+    {
+      "id": "napoli",
+      "name": "Napoli",
+      "leagueId": "serie-a",
+      "path": "teams/napoli.png",
+      "sourceUrl": "https://crests.football-data.org/113.png",
+      "contentType": "image/png",
+      "bytes": 15716,
+      "sha256": "7382d0fa4e186d4592c8ad9ac6fdc0973ea2f93c431fa65d5c5dbf2f1ab5eec7"
+    },
+    {
+      "id": "newcastle",
+      "name": "Newcastle United",
+      "leagueId": "premier-league",
+      "path": "teams/newcastle.png",
+      "sourceUrl": "https://crests.football-data.org/67.png",
+      "contentType": "image/png",
+      "bytes": 16245,
+      "sha256": "93ac1da648d20a87e9661564752e32f7d7be2e3d835917807207713149f2b571"
+    },
+    {
+      "id": "nice",
+      "name": "OGC Nice",
+      "leagueId": "ligue-1",
+      "path": "teams/nice.png",
+      "sourceUrl": "https://crests.football-data.org/522.png",
+      "contentType": "image/png",
+      "bytes": 17149,
+      "sha256": "25b7116597c4af164e637a98c28a2e651219c9f37c3f2aaf7f2017bae41cf234"
+    },
+    {
+      "id": "psg",
+      "name": "Paris Saint-Germain",
+      "leagueId": "ligue-1",
+      "path": "teams/psg.png",
+      "sourceUrl": "https://crests.football-data.org/524.png",
+      "contentType": "image/png",
+      "bytes": 18208,
+      "sha256": "e159c7ee90d2a7b8c97f4b0b621f3f0a909cfd7cea459490acb1309c2964c117"
+    },
+    {
+      "id": "rb-leipzig",
+      "name": "RB Leipzig",
+      "leagueId": "bundesliga",
+      "path": "teams/rb-leipzig.png",
+      "sourceUrl": "https://crests.football-data.org/721.png",
+      "contentType": "image/png",
+      "bytes": 8601,
+      "sha256": "ee7de2bf5f033813e90fdaf7bee5ebbe86a2d8941223011c66a776326a31ac75"
+    },
+    {
+      "id": "real-madrid",
+      "name": "Real Madrid",
+      "leagueId": "la-liga",
+      "path": "teams/real-madrid.png",
+      "sourceUrl": "https://crests.football-data.org/86.png",
+      "contentType": "image/png",
+      "bytes": 10954,
+      "sha256": "f1067470f3b59ac5c7398b88bcfcc6f608c86ee46693fa40ee0600cbfe3977e4"
+    },
+    {
+      "id": "real-sociedad",
+      "name": "Real Sociedad",
+      "leagueId": "la-liga",
+      "path": "teams/real-sociedad.png",
+      "sourceUrl": "https://crests.football-data.org/92.png",
+      "contentType": "image/png",
+      "bytes": 11294,
+      "sha256": "fddd6cb7ff210224243f72e17a67c70a13bd3b92b3f9d9f7f4e37fb6ba06086e"
+    },
+    {
+      "id": "roma",
+      "name": "AS Roma",
+      "leagueId": "serie-a",
+      "path": "teams/roma.png",
+      "sourceUrl": "https://crests.football-data.org/100.png",
+      "contentType": "image/png",
+      "bytes": 9777,
+      "sha256": "f76cce16ebe99a6cab9a2c756328aa8ceff8756a1e8108011e84085938ba964e"
+    },
+    {
+      "id": "sevilla",
+      "name": "Sevilla",
+      "leagueId": "la-liga",
+      "path": "teams/sevilla.png",
+      "sourceUrl": "https://crests.football-data.org/559.png",
+      "contentType": "image/png",
+      "bytes": 10384,
+      "sha256": "7e2025724de15fb9dcf66367c1fffd4a9910b236a754c6e1914e28ba4a88e3d5"
+    },
+    {
+      "id": "stuttgart",
+      "name": "VfB Stuttgart",
+      "leagueId": "bundesliga",
+      "path": "teams/stuttgart.png",
+      "sourceUrl": "https://crests.football-data.org/10.png",
+      "contentType": "image/png",
+      "bytes": 9012,
+      "sha256": "d138a2a3f452fc752c4799f5eec56fc8bb2bbc98c0855df24123132578cfa0d2"
+    },
+    {
+      "id": "tottenham",
+      "name": "Tottenham Hotspur",
+      "leagueId": "premier-league",
+      "path": "teams/tottenham.png",
+      "sourceUrl": "https://crests.football-data.org/73.png",
+      "contentType": "image/png",
+      "bytes": 4281,
+      "sha256": "2cfcd7ca5dd94737e52e965f5a44de45da5d08181410737722cd7d9929c5b1a4"
+    }
+  ]
+}

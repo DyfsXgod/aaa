@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
+import { motionSpring } from '../../lib/motion'
 import { cn } from '../../lib/utils'
 
 interface FilterOption {
@@ -30,18 +31,20 @@ export function FilterChips({
             key={option.value}
             type="button"
             onClick={() => onChange(option.value)}
+            aria-pressed={active}
             className={cn(
               'relative inline-flex items-center gap-1.5 overflow-hidden rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-all duration-200 active:scale-[0.98]',
               active
-                ? 'border-accent/30 text-accent shadow-[0_0_0_1px_rgba(61,220,132,0.04)]'
-                : 'border-white/[0.07] bg-white/[0.025] text-muted hover:border-white/15 hover:bg-white/[0.04] hover:text-slate-200',
+                ? 'border-accent/30 text-accent shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]'
+                : 'border-white/[0.07] bg-white/[0.025] text-muted hover:border-cyan/20 hover:bg-white/[0.045] hover:text-slate-200',
             )}
           >
             {active && (
               <motion.span
                 layoutId={`filter-chip-active-${id}`}
-                className="absolute inset-0 bg-accent/10"
-                transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 38 }}
+                aria-hidden="true"
+                className="border-orbit absolute inset-0 rounded-lg border border-accent/25 bg-[linear-gradient(90deg,rgba(0,255,102,0.12),rgba(34,211,238,0.05))]"
+                transition={reduce ? { duration: 0 } : motionSpring.indicator}
               />
             )}
             <span className="relative">{option.label}</span>
