@@ -5,6 +5,11 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#0b0e13" />
     <title>FOOTLY — информационно-аналитическая платформа о футболе</title>
+    <script>
+      if (location.protocol === 'file:' && !/\/dist\/index\.html$/i.test(location.pathname)) {
+        location.replace(new URL('./dist/index.html', location.href))
+      }
+    </script>
   </head>
   <body style="margin: 0; background: #06090c">
     <div id="root"></div>
